@@ -1,0 +1,33 @@
+/// API Keys Configuration Template
+///
+/// This file is a template for API keys configuration.
+///
+/// SETUP INSTRUCTIONS:
+/// 1. Copy this file and rename it to 'api_keys.dart' (remove the .template extension)
+/// 2. Replace the placeholder values with your actual API keys
+/// 3. The api_keys.dart file is gitignored, so your keys won't be committed
+///
+/// For development:
+/// - Keep your API keys in api_keys.dart for local development
+/// - Never commit the actual api_keys.dart file to version control
+///
+/// For production:
+/// - Use environment variables or secure key management
+/// - Never hardcode production API keys
+class ApiKeys {
+  // Private constructor to prevent instantiation
+  ApiKeys._();
+
+  // Google Maps API Key
+  // Used for Google Maps, Places API, and Geocoding
+  // Get your API key from: https://console.cloud.google.com/google/maps-apis
+  static const String googleMapsApiKey = "YOUR_GOOGLE_MAPS_API_KEY_HERE";
+
+  /// Check if Google Maps API key is configured
+  static bool get isGoogleMapsConfigured => googleMapsApiKey.isNotEmpty && googleMapsApiKey != "YOUR_GOOGLE_MAPS_API_KEY_HERE";
+
+  /// Get error message for missing API key
+  static String get googleMapsErrorMessage =>
+      'Google Maps API key is not configured. Please configure it in lib/config/api_keys.dart';
+}
+

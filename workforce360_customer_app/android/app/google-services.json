@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1060011974358",
+    "project_id": "workforce360-cd54e",
+    "storage_bucket": "workforce360-cd54e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1060011974358:android:4489fbf6c385b5ed5d3377",
+        "android_client_info": {
+          "package_name": "com.example.workforce360"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB6pi7Xy9_CvGBEUBH08qjKdz2ue2GHego"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1060011974358:android:139d423ca70e35c65d3377",
+        "android_client_info": {
+          "package_name": "com.example.workforce360.workforce360_customer_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB6pi7Xy9_CvGBEUBH08qjKdz2ue2GHego"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
