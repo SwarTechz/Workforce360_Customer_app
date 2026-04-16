@@ -17,6 +17,7 @@ import '../../../logic/bloc/job_posting/job_posting_cubit.dart';
 import '../../../logic/bloc/job_posting/job_posting_state.dart';
 import '../../../data/models/job_posting_model.dart';
 import '../../../data/models/address_model.dart';
+import '../../../data/models/company_profile_api_model.dart';
 import '../../../data/services/api_service.dart';
 import 'location_picker_screen.dart';
 
@@ -110,6 +111,7 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
   int? _tier;
 
   // Profile data for autofill
+  String? _companyProfileApiId;
   String? _profileName;
   String? _profilePhone;
   String? _profileCountryCode;
@@ -277,19 +279,22 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
       final response = await CompanyApiService.getCompanyProfile();
 
       if (response['success'] == true) {
-        final data = response['data'] as Map<String, dynamic>;
+        final profile = CompanyProfileApiModel.fromApi(
+          response['data'] as Map<String, dynamic>,
+        );
 
-        final addressesData = data['addresses'] as List<dynamic>?;
-        final loadedAddresses = addressesData
-            ?.map((addr) => AddressModel.fromMap(addr as Map<String, dynamic>))
+        final loadedAddresses = profile.addresses
             .where((addr) => !addr.isEmpty)
-            .toList() ?? [];
+            .toList();
+
+        if (!mounted) return;
 
         setState(() {
-          _profileName = data['contactPersonName'] as String?;
-          _profilePhone = data['contactPhone'] as String?;
-          _profileCountryCode = data['contact_country_code'] as String? ?? data['contactCountryCode'] as String? ?? '+91';
-          _profileEmail = data['contactEmail'] as String?;
+          _companyProfileApiId = profile.id;
+          _profileName = profile.contactPersonName;
+          _profilePhone = profile.contactPhone;
+          _profileCountryCode = profile.contactCountryCode;
+          _profileEmail = profile.contactEmail;
 
           // Initialize the selected country code with the fetched one
           _selectedContactCountryCode = _profileCountryCode ?? '+91';
@@ -310,13 +315,29 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
             }
           }
         });
-        print('Profile data loaded: Name=${_profileName}, CountryCode=${_profileCountryCode}, Phone=${_profilePhone}, Email=${_profileEmail}, Addresses count=${_companyAddresses.length}');
+        print('Profile data loaded: companyProfileId=${_companyProfileApiId}, Name=${_profileName}, CountryCode=${_profileCountryCode}, Phone=${_profilePhone}, Email=${_profileEmail}, Addresses count=${_companyAddresses.length}');
       } else {
         print('Failed to fetch company profile: ${response['error']}');
       }
     } catch (e) {
       print('Error fetching company profile: $e');
     }
+  }
+
+  Future<String?> _ensureCompanyProfileApiId() async {
+    final cachedId = _companyProfileApiId?.trim();
+    if (cachedId != null && cachedId.isNotEmpty) {
+      return cachedId;
+    }
+
+    await _fetchProfileData();
+
+    final refreshedId = _companyProfileApiId?.trim();
+    if (refreshedId != null && refreshedId.isNotEmpty) {
+      return refreshedId;
+    }
+
+    return null;
   }
 
   // Format address from AddressModel
@@ -747,6 +768,14 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
     }
 
     try {
+      final companyProfileApiId = await _ensureCompanyProfileApiId();
+      if (!mounted) return;
+
+      if (companyProfileApiId == null) {
+        _showErrorSnackBar("Unable to load company profile ID. Please try again.");
+        return;
+      }
+
       final int requiredWorkers = int.tryParse(_workersController.text) ?? 0;
       final int wageAmount = int.tryParse(_wageController.text) ?? 0;
       final int weeklyWageAmount = int.tryParse(_weeklyWageController.text) ?? 0;
@@ -832,7 +861,10 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
       );
 
       // Use the Cubit to create the job posting
-      context.read<JobPostingCubit>().createJobPosting(jobPosting);
+      context.read<JobPostingCubit>().createJobPosting(
+        jobPosting,
+        companyProfileApiId: companyProfileApiId,
+      );
     } catch (e) {
       _showErrorSnackBar("Error preparing job posting: $e");
     }
@@ -956,6 +988,7 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
     _companySocketSub =
         CompanySocketService.instance.companySocketEvents.listen((event) {
       final type = event['type'];
+      print('🎯 JobPostingScreen received event: type=$type, full_event=$event');
 
       if (type == 'CONNECTED') {
         // Only log, no snackbar — connection may have been alive already
@@ -963,12 +996,13 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
         return;
       }
 
-      if (type == 'WORKER_MATCHED' || type == 'WORKER_ASSIGNED') {
+      if (type == 'WORKER_ASSIGNED') {
         final jobId = event['job_id'] as String?;
         final workerId = event['worker_id'] as String?;
         final workerName = event['worker_name'] as String?;
         final status = event['status'] as String?;
 
+        print('🎯 Handling WORKER_ASSIGNED event');
         _onWorkerMatched(
           jobId: jobId,
           workerId: workerId,
@@ -979,7 +1013,11 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
       }
 
       if (type == 'MATCH_TIMEOUT') {
-        _onMatchTimeout();
+        print('🎯 Handling MATCH_TIMEOUT event in listener');
+        final jobId = event['job_id'] as String?;
+        final status = event['status'] as String?;
+        print('🎯 MATCH_TIMEOUT details - jobId: $jobId, status: $status');
+        _onMatchTimeout(jobId: jobId, status: status, event: event);
       }
     });
   }
@@ -1297,8 +1335,12 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
     );
   }
 
-  // ⏱️ HANDLE MATCH TIMEOUT EVENT
-  void _onMatchTimeout() {
+  // ⏱️ HANDLE MATCH TIMEOUT EVENT (Worker not assigned)
+  void _onMatchTimeout({
+    required String? jobId,
+    required String? status,
+    required Map<String, dynamic> event,
+  }) {
     if (!mounted) return;
 
     // 🔄 Turn OFF waiting overlay
@@ -1306,19 +1348,262 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
       _waitingForWorker = false;
     });
 
+    print('⏱️ MATCH_TIMEOUT received:');
+    print('   - jobId: $jobId');
+    print('   - status: $status');
+    print('   - Full event: $event');
+
+    // Show enhanced dialog with job details
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("No Worker Found ⏱️"),
-        content: const Text(
-          "No workers were available at the moment. Please try again.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("OK"),
+      barrierDismissible: false,
+      builder: (_) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Theme.of(context).colorScheme.surface,
+                Theme.of(context).colorScheme.surface.withValues(alpha: 0.8),
+              ],
+            ),
           ),
-        ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Header with warning icon
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.1),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(16),
+                    topRight: Radius.circular(16),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.schedule,
+                        color: Colors.orange[700],
+                        size: 48,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      "No Worker Found ⏱️",
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Details section
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Main message
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.orange.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        "No workers were available at the moment. We couldn't find a match for your job request. Please try posting again or adjust your job requirements.",
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Job ID (if available)
+                    if (jobId != null && jobId.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.badge,
+                                color: Theme.of(context).colorScheme.outline,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "Job ID",
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    jobId,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      fontFamily: 'monospace',
+                                      color: Theme.of(context).colorScheme.outline,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (jobId != null && jobId.isNotEmpty) const SizedBox(height: 12),
+
+                    // Status
+                    if (status != null && status.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.orange.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.info_outline,
+                                color: Colors.orange[700],
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "Status",
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    status,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.orange[700],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              // Action Buttons
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(
+                      color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.primary,
+                          side: BorderSide(
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(context);
+                        },
+                        child: const Text(
+                          "OK",
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          // Option to retry posting
+                          _clearForm();
+                          // Form is ready for a new job posting
+                        },
+                        child: const Text(
+                          "Try Again",
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1737,7 +1737,75 @@ class CompanyApiService {
   /// Post a job to the external job creation API
   /// Endpoint: POST /api/v1/job/create_job_post
   /// This is called after the job is successfully created in Firebase
+  static Map<String, dynamic> buildCreateJobPostRequestBody({
+    required String companyId,
+    required String skillCategoryId,
+    required String subCategoryId,
+    required String industryTypeId,
+    required int tier,
+    required String description,
+    required double latitude,
+    required double longitude,
+    required String workAddress,
+    required String? nearbyLandmark,
+    required String? scheduledStartDateTime,
+    required String? scheduledEndDateTime,
+    required String scheduledDuration,
+    required String durationType,
+    required String? shift,
+    required int workers,
+    required int? experienceRequired,
+    required int wage,
+    required int expectedTotal,
+    required String name,
+    required String countryCode,
+    required String phoneNumber,
+    required String email,
+    required String? languagePreference,
+    required bool toolProvided,
+    required String? toolDetails,
+    required String? specialInstructions,
+  }) {
+    return {
+      'companyId': companyId,
+      'skillCategoryId': skillCategoryId,
+      'subCategoryId': subCategoryId,
+      'industryTypeId': industryTypeId,
+      'tier': tier,
+      'description': description,
+      'latitude': latitude,
+      'longitude': longitude,
+      'workAddress': workAddress,
+      if (nearbyLandmark != null && nearbyLandmark.isNotEmpty)
+        'nearbyLandmark': nearbyLandmark,
+      if (scheduledStartDateTime != null)
+        'scheduledStartDateTime': scheduledStartDateTime,
+      if (scheduledEndDateTime != null)
+        'scheduledEndDateTime': scheduledEndDateTime,
+      'scheduledDuration': scheduledDuration,
+      'durationType': durationType,
+      if (shift != null && shift.isNotEmpty) 'shift': shift,
+      'workers': workers,
+      if (experienceRequired != null)
+        'experienceRequired': experienceRequired,
+      'wage': wage,
+      'expectedTotal': expectedTotal,
+      'name': name,
+      'countryCode': countryCode,
+      'phoneNumber': phoneNumber,
+      'email': email,
+      if (languagePreference != null && languagePreference.isNotEmpty)
+        'languagePreference': languagePreference,
+      'toolProvided': toolProvided,
+      if (toolDetails != null && toolDetails.isNotEmpty)
+        'toolDetails': toolDetails,
+      if (specialInstructions != null && specialInstructions.isNotEmpty)
+        'specialInstructions': specialInstructions,
+    };
+  }
+
   static Future<Map<String, dynamic>> createJobPost({
+    required String companyId,
     required String skillCategoryId,
     required String subCategoryId,
     required String industryTypeId,
@@ -1773,41 +1841,35 @@ class CompanyApiService {
       final token = await _getToken();
       print('✅ Token retrieved successfully');
 
-      final body = {
-        'skillCategoryId': skillCategoryId,
-        'subCategoryId': subCategoryId,
-        'industryTypeId': industryTypeId,
-        'tier': tier,
-        'description': description,
-        'latitude': latitude,
-        'longitude': longitude,
-        'workAddress': workAddress,
-        if (nearbyLandmark != null &&
-            nearbyLandmark.isNotEmpty) 'nearbyLandmark': nearbyLandmark,
-        if (scheduledStartDateTime !=
-            null) 'scheduledStartDateTime': scheduledStartDateTime,
-        if (scheduledEndDateTime !=
-            null) 'scheduledEndDateTime': scheduledEndDateTime,
-        'scheduledDuration': scheduledDuration,
-        'durationType': durationType,
-        if (shift != null && shift.isNotEmpty) 'shift': shift,
-        'workers': workers,
-        if (experienceRequired !=
-            null) 'experienceRequired': experienceRequired,
-        'wage': wage,
-        'expectedTotal': expectedTotal,
-        'name': name,
-        'countryCode': countryCode,
-        'phoneNumber': phoneNumber,
-        'email': email,
-        if (languagePreference != null && languagePreference
-            .isNotEmpty) 'languagePreference': languagePreference,
-        'toolProvided': toolProvided,
-        if (toolDetails != null &&
-            toolDetails.isNotEmpty) 'toolDetails': toolDetails,
-        if (specialInstructions != null && specialInstructions
-            .isNotEmpty) 'specialInstructions': specialInstructions,
-      };
+      final body = buildCreateJobPostRequestBody(
+        companyId: companyId,
+        skillCategoryId: skillCategoryId,
+        subCategoryId: subCategoryId,
+        industryTypeId: industryTypeId,
+        tier: tier,
+        description: description,
+        latitude: latitude,
+        longitude: longitude,
+        workAddress: workAddress,
+        nearbyLandmark: nearbyLandmark,
+        scheduledStartDateTime: scheduledStartDateTime,
+        scheduledEndDateTime: scheduledEndDateTime,
+        scheduledDuration: scheduledDuration,
+        durationType: durationType,
+        shift: shift,
+        workers: workers,
+        experienceRequired: experienceRequired,
+        wage: wage,
+        expectedTotal: expectedTotal,
+        name: name,
+        countryCode: countryCode,
+        phoneNumber: phoneNumber,
+        email: email,
+        languagePreference: languagePreference,
+        toolProvided: toolProvided,
+        toolDetails: toolDetails,
+        specialInstructions: specialInstructions,
+      );
 
       print('📋 Request body:');
       body.forEach((key, value) {

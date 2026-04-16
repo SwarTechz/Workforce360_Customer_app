@@ -40,8 +40,14 @@ class CompanySocketService {
       // Listen for incoming messages
       _channel!.stream.listen(
         (message) {
-          final data = jsonDecode(message);
-          _handleEvent(data);
+          print('📦 Raw WebSocket message received: $message');
+          try {
+            final data = jsonDecode(message);
+            print('✅ Parsed message to JSON: $data');
+            _handleEvent(data);
+          } catch (e) {
+            print('❌ Failed to parse message: $e');
+          }
         },
         onError: (error) {
           print('WebSocket error: $error');
@@ -60,24 +66,38 @@ class CompanySocketService {
 
   /// Internal handler for incoming WebSocket events
   void _handleEvent(Map<String, dynamic> event) {
-    final type = event['type'];
-    print('📨 WebSocket event received: $type');
+    final type = event['type'] as String?;
+    print('📨 WebSocket event received: type=$type, full_event=$event');
+
+    if (type == null) {
+      print('⚠️ Event has no type field: $event');
+      return;
+    }
 
     switch (type) {
       case 'CONNECTED':
+        print('🔗 CONNECTED event received');
         _companyEventController.add({
           'type': 'CONNECTED',
           'timestamp': DateTime.now().toIso8601String(),
         });
         break;
 
-      case 'WORKER_MATCHED':
-      case 'MATCH_TIMEOUT':
+
+      case 'WORKER_ASSIGNED':
+        print('✅ WORKER_ASSIGNED: job_id=${event['job_id']}, worker_id=${event['worker_id']}, worker_name=${event['worker_name']}, status=${event['status']}');
         _companyEventController.add(event);
         break;
 
+      case 'MATCH_TIMEOUT':
+        print('⏱️ MATCH_TIMEOUT received: job_id=${event['job_id']}, status=${event['status']}');
+        print('⏱️ Adding MATCH_TIMEOUT event to controller: $event');
+        _companyEventController.add(event);
+        print('⏱️ MATCH_TIMEOUT event broadcasted to listeners');
+        break;
+
       default:
-        print('⚠️ Unknown event type: $type');
+        print('⚠️ Unknown event type: "$type", full event: $event');
     }
   }
 

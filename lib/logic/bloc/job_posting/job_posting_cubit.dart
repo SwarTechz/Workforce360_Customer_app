@@ -13,8 +13,16 @@ class JobPostingCubit extends Cubit<JobPostingState> {
   }) : super(JobPostingInitial());
 
   /// Create a new job posting
-  Future<void> createJobPosting(JobPosting jobPosting) async {
+  Future<void> createJobPosting(
+    JobPosting jobPosting, {
+    required String companyProfileApiId,
+  }) async {
     try {
+      if (companyProfileApiId.trim().isEmpty) {
+        emit(const JobPostingError('Company profile ID is required to post a job.'));
+        return;
+      }
+
       final validationErrors = _validateJobPosting(jobPosting);
       if (validationErrors.isNotEmpty) {
         emit(JobPostingValidationError(validationErrors));
@@ -36,7 +44,10 @@ class JobPostingCubit extends Cubit<JobPostingState> {
         message: 'Posting to job portal...',
       ));
 
-      final jobId = await _postToExternalAPI(jobPosting);
+      final jobId = await _postToExternalAPI(
+        jobPosting,
+        companyProfileApiId: companyProfileApiId,
+      );
 
       emit(const JobPostingCreating(
         progress: 0.9,
@@ -55,7 +66,10 @@ class JobPostingCubit extends Cubit<JobPostingState> {
   }
 
   /// Post job to external API
-  Future<String> _postToExternalAPI(JobPosting jobPosting) async {
+  Future<String> _postToExternalAPI(
+    JobPosting jobPosting, {
+    required String companyProfileApiId,
+  }) async {
     try {
       print('🚀 Posting job to API...');
 
@@ -139,12 +153,14 @@ class JobPostingCubit extends Cubit<JobPostingState> {
 
       // Log the IDs being sent to API
       print('📤 Sending to createJobPost API:');
+      print('   - companyId: $companyProfileApiId');
       print('   - skillCategoryId: ${jobPosting.skillCategory}');
       print('   - subCategoryId: ${jobPosting.subCategory}');
       print('   - industryTypeId: ${jobPosting.industryType}');
       print('   - tier: ${jobPosting.tier}');
 
       final result = await CompanyApiService.createJobPost(
+        companyId: companyProfileApiId,
         skillCategoryId: jobPosting.skillCategory,
         subCategoryId: jobPosting.subCategory,
         industryTypeId: jobPosting.industryType ?? '',
