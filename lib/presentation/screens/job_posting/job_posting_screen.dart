@@ -88,9 +88,9 @@ class _JobPostingPageContentState extends State<_JobPostingPageContent> with Tic
   List<String> availableSkills = [];
   String? _selectedExperience;
 
-  // Job Rules
-  bool _toolProvided = false;
-  String _languagePreference = "Hindi";
+   // Job Rules
+   bool _toolProvided = false;
+   String _languagePreference = "Tamil";
 
   // Location
   LatLng? _jobLocation;

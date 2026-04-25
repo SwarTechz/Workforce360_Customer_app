@@ -136,17 +136,34 @@ class ProfileService {
     }
 
     try {
+      // Clean the phone number: Extract only digits and keep last 10 digits
+      // This handles cases where phone might contain country code or formatting characters
+      final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+      final phoneToSend = cleanPhone.length > 10 
+          ? cleanPhone.substring(cleanPhone.length - 10) 
+          : cleanPhone;
+
+      print('📱 Sending contact update with:');
+      print('   Name: $name');
+      print('   Country Code: $countryCode');
+      print('   Original Phone: $phone');
+      print('   Clean Phone: $phoneToSend');
+      print('   Email: ${email ?? "Not provided"}');
+
       // Call API endpoint: /api/v1/company/update_contact_info
       await CompanyApiService.updateContactInfo(
         companyId,
         {
           'contactPersonName': name,
           'contactCountryCode': countryCode,
-          'contactPersonPhone': phone,
+          'contactPersonPhone': phoneToSend,
           'contactEmail': email ?? '',
         },
       );
+      
+      print('✅ Contact update completed successfully');
     } catch (e) {
+      print('❌ Error in updateContactDetails: $e');
       throw Exception('Failed to update contact details: $e');
     }
   }

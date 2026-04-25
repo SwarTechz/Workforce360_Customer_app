@@ -57,105 +57,176 @@ class _ProfilePageState extends State<ProfilePage> {
   String? selectedIndustryId;
   String? selectedIndustryName;
 
+  // Document storage - fetched when page loads
+  Map<String, List<String>> _documentUrls = {
+    'regCertificate': [],
+    'gst': [],
+    'id_proof': [],
+  };
+
   @override
   void initState() {
     super.initState();
     _loadProfile();
   }
 
-  Future<void> _loadProfile() async {
-    if (mounted) {
-      setState(() => _loading = true);
-    }
-    try {
-      // Load from API
-      final apiProfile = await _profileService.loadProfileFromApi();
+   Future<void> _loadProfile() async {
+     if (mounted) {
+       setState(() => _loading = true);
+     }
+     try {
+       // Load from API
+       final apiProfile = await _profileService.loadProfileFromApi();
 
-      if (!mounted) return;
+       if (!mounted) return;
 
-      // Convert API model to CompanyRegistration
-      final documentsByType = apiProfile.getDocumentsByType();
-      final primaryAddress = apiProfile.getPrimaryAddress();
+       // Convert API model to CompanyRegistration
+       final documentsByType = apiProfile.getDocumentsByType();
+       final primaryAddress = apiProfile.getPrimaryAddress();
 
-      // Clean contact phone number - remove country code if present
-      String cleanContactPhone = apiProfile.contactPhone;
-      if (cleanContactPhone.startsWith('+91')) {
-        cleanContactPhone = cleanContactPhone.substring(3);
-      } else if (cleanContactPhone.startsWith('91') && cleanContactPhone.length > 10) {
-        cleanContactPhone = cleanContactPhone.substring(2);
-      }
-      // Keep only digits and last 10 digits
-      cleanContactPhone = cleanContactPhone.replaceAll(RegExp(r'[^0-9]'), '');
-      if (cleanContactPhone.length > 10) {
-        cleanContactPhone = cleanContactPhone.substring(cleanContactPhone.length - 10);
-      }
+       // Clean contact phone number - remove country code if present
+       String cleanContactPhone = apiProfile.contactPhone;
+       if (cleanContactPhone.startsWith('+91')) {
+         cleanContactPhone = cleanContactPhone.substring(3);
+       } else if (cleanContactPhone.startsWith('91') && cleanContactPhone.length > 10) {
+         cleanContactPhone = cleanContactPhone.substring(2);
+       }
+       // Keep only digits and last 10 digits
+       cleanContactPhone = cleanContactPhone.replaceAll(RegExp(r'[^0-9]'), '');
+       if (cleanContactPhone.length > 10) {
+         cleanContactPhone = cleanContactPhone.substring(cleanContactPhone.length - 10);
+       }
 
-final company = CompanyRegistration(
-  companyId: apiProfile.id,
-  userId: apiProfile.firebaseUid,
-  companyName: apiProfile.companyName,
-  industry: apiProfile.industryName,
-  industryId: apiProfile.industryId,
-  gst: apiProfile.gstNumber,
-  contactPersonName: apiProfile.contactPersonName,
-  email: apiProfile.contactEmail,
-  phone: cleanContactPhone,
-  countryCode: apiProfile.contactCountryCode,
-  registeredPhoneNumber: apiProfile.authPhone != null
-      ? apiProfile.authPhone!.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^91'), '').padLeft(10, '0')
-      : null,
-  // Use primary address or empty values
-  address: primaryAddress?.address ?? '',
-  city: primaryAddress?.city ?? '',
-  state: primaryAddress?.state ?? '',
-  pincode: primaryAddress?.pincode ?? '',
-        location: primaryAddress != null
-            ? LocationData(lat: primaryAddress.lat, lng: primaryAddress.lng)
-            : null,
-        logoUrl: apiProfile.getLogoUrl(),
-        addresses: apiProfile.addresses,
-        regCertificateUrls: documentsByType['regCertificate'] ?? [],
-        gstCertificateUrls: documentsByType['gst'] ?? [],
-        idProofUrls: documentsByType['id_proof'] ?? [],
-        createdAt: apiProfile.createdAt,
-      );
-      // Debug: Log addresses being set in CompanyRegistration
-      print('📦 CompanyRegistration created with ${company.addresses.length} addresses');
-      for (int i = 0; i < company.addresses.length; i++) {
-        print('   [$i] unitName="${company.addresses[i].unitName}", address="${company.addresses[i].address}"');
-      }
+       final company = CompanyRegistration(
+         companyId: apiProfile.id,
+         userId: apiProfile.firebaseUid,
+         companyName: apiProfile.companyName,
+         industry: apiProfile.industryName,
+         industryId: apiProfile.industryId,
+         gst: apiProfile.gstNumber,
+         contactPersonName: apiProfile.contactPersonName,
+         email: apiProfile.contactEmail,
+         phone: cleanContactPhone,
+         countryCode: apiProfile.contactCountryCode,
+         registeredPhoneNumber: apiProfile.authPhone != null
+             ? apiProfile.authPhone!.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^91'), '').padLeft(10, '0')
+             : null,
+         // Use primary address or empty values
+         address: primaryAddress?.address ?? '',
+         city: primaryAddress?.city ?? '',
+         state: primaryAddress?.state ?? '',
+         pincode: primaryAddress?.pincode ?? '',
+         location: primaryAddress != null
+             ? LocationData(lat: primaryAddress.lat, lng: primaryAddress.lng)
+             : null,
+         logoUrl: apiProfile.getLogoUrl(),
+         addresses: apiProfile.addresses,
+         regCertificateUrls: documentsByType['regCertificate'] ?? [],
+         gstCertificateUrls: documentsByType['gst'] ?? [],
+         idProofUrls: documentsByType['id_proof'] ?? [],
+         createdAt: apiProfile.createdAt,
+       );
+       // Debug: Log addresses being set in CompanyRegistration
+       print('📦 CompanyRegistration created with ${company.addresses.length} addresses');
+       for (int i = 0; i < company.addresses.length; i++) {
+         print('   [$i] unitName="${company.addresses[i].unitName}", address="${company.addresses[i].address}"');
+       }
 
-      setState(() {
-        _company = company;
-        // Initialize empty stats (can be loaded separately if needed)
-        _stats = ProfileStats.empty();
-        // Set account status based on API response
-        _accountStatus = apiProfile.status == 'BLOCKED'
-            ? block_model.AccountStatus.blocked
-            : block_model.AccountStatus.active;
-        // Extract bank details from API response
-        _bankDetails = apiProfile.getPrimaryBankDetails();
-        _activeBlockRecord = null; // Block records not in API response
-      });
+       setState(() {
+         _company = company;
+         // Initialize empty stats (can be loaded separately if needed)
+         _stats = ProfileStats.empty();
+         // Set account status based on API response
+         _accountStatus = apiProfile.status == 'BLOCKED'
+             ? block_model.AccountStatus.blocked
+             : block_model.AccountStatus.active;
+         // Extract bank details from API response
+         _bankDetails = apiProfile.getPrimaryBankDetails();
+         _activeBlockRecord = null; // Block records not in API response
+       });
 
-    } catch (e) {
-      debugPrint('Failed to load profile: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Failed to load profile: $e'),
-              backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
-    }
-  }
+       // Fetch all documents when profile loads
+       await _fetchAllDocuments();
+
+     } catch (e) {
+       debugPrint('Failed to load profile: $e');
+       if (mounted) {
+         ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(
+               content: Text('Failed to load profile: $e'),
+               backgroundColor: Colors.red),
+         );
+       }
+     } finally {
+       if (mounted) {
+         setState(() => _loading = false);
+       }
+     }
+   }
 
   Future<void> _forceRefreshProfile() async {
     await _loadProfile();
+  }
+
+  /// Fetch documents for all types when page loads
+  Future<void> _fetchAllDocuments() async {
+    try {
+      print('\n📄 Fetching all documents from API on page load');
+
+      // Define document types to fetch
+      final documentTypes = [
+        ('CRC', 'regCertificate'),
+        ('GST', 'gst'),
+        ('IDP', 'id_proof'),
+      ];
+
+      // Fetch each document type
+      for (var (apiType, storageType) in documentTypes) {
+        try {
+          print('   Fetching $apiType documents...');
+          final response = await CompanyApiService.getCompanyDocument(apiType);
+
+          if (response['success'] && response['data'] != null) {
+            final data = response['data'];
+            final List<String> urls = [];
+
+            if (data is List) {
+              for (var doc in data) {
+                if (doc['document_url'] != null) {
+                  urls.add(doc['document_url'].toString());
+                }
+              }
+            }
+
+            if (mounted) {
+              setState(() {
+                _documentUrls[storageType] = urls;
+              });
+            }
+
+            print('   ✅ $apiType: ${urls.length} document(s) fetched');
+          } else {
+            print('   ⚠️ $apiType: No documents found or API error');
+            if (mounted) {
+              setState(() {
+                _documentUrls[storageType] = [];
+              });
+            }
+          }
+        } catch (e) {
+          print('   ❌ Error fetching $apiType documents: $e');
+          if (mounted) {
+            setState(() {
+              _documentUrls[storageType] = [];
+            });
+          }
+        }
+      }
+
+      print('📄 All documents fetched successfully');
+    } catch (e) {
+      print('❌ Error in _fetchAllDocuments: $e');
+    }
   }
 
   Future<void> _loadIndustries() async {
@@ -174,125 +245,43 @@ final company = CompanyRegistration(
   }
 
 
-  /// 🆕 Fetch documents from API and open viewer
+  /// View documents without fetching - they're already loaded on page init
   Future<void> _fetchAndViewDocuments(String storageFolder, String title) async {
     try {
-      print('\n📄 Fetching documents from API');
+      print('\n📄 Opening documents viewer');
       print('   Document Type: $storageFolder');
       print('   Title: $title');
 
-      // Show loading dialog
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => Center(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Loading documents...'),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
+      // Get pre-fetched documents
+      final urls = _documentUrls[storageFolder] ?? [];
 
-      // Convert storageFolder to API document_type format (CRC, GST, IDP)
-      String documentType;
-      switch (storageFolder) {
-        case 'regCertificate':
-          documentType = 'CRC'; // Company Registration Certificate
-          break;
-        case 'gst':
-          documentType = 'GST'; // GST Certificate
-          break;
-        case 'id_proof':
-          documentType = 'IDP'; // ID Proof
-          break;
-        default:
-          documentType = storageFolder;
-      }
-
-      // Call API to get documents
-      final response = await CompanyApiService.getCompanyDocument(documentType);
-
-      // Close loading dialog
-      if (mounted) Navigator.of(context).pop();
-
-      if (response['success']) {
-        final data = response['data'];
-
-        // Response is an array of document objects
-        if (data == null || (data is List && data.isEmpty)) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('No $title documents found'),
-                backgroundColor: Colors.orange,
-              ),
-            );
-          }
-          return;
-        }
-
-        // Extract URLs from response array
-        final List<String> urls = [];
-        if (data is List) {
-          for (var doc in data) {
-            if (doc['document_url'] != null) {
-              urls.add(doc['document_url'].toString());
-            }
-          }
-        }
-
-        if (urls.isEmpty) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('No $title documents found'),
-                backgroundColor: Colors.orange,
-              ),
-            );
-          }
-          return;
-        }
-
-
-        print('✅ Documents fetched successfully');
-        print('   Count: ${urls.length}');
-        print('   URLs: $urls');
-
-        // Open viewer with fetched URLs
-        if (mounted) {
-          _openDocumentsViewer(urls, title);
-        }
-      } else {
+      if (urls.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error: ${response['error'] ?? 'Failed to load documents'}'),
-              backgroundColor: Colors.red,
+              content: Text('No $title documents found'),
+              backgroundColor: Colors.orange,
             ),
           );
         }
+        return;
+      }
+
+      print('✅ Documents available');
+      print('   Count: ${urls.length}');
+      print('   URLs: $urls');
+
+      // Open viewer with pre-fetched URLs
+      if (mounted) {
+        _openDocumentsViewer(urls, title);
       }
     } catch (e) {
-      print('❌ Error fetching documents: $e');
-
-      // Close loading dialog if still open
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
+      print('❌ Error opening documents: $e');
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error loading documents: $e'),
+            content: Text('Error viewing documents: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -541,348 +530,348 @@ final company = CompanyRegistration(
             // ✅ Controllers reused, not recreated
 
             return AlertDialog(
-            title: Row(
-              children: [
-                Icon(
-                  isEditing ? Icons.edit_location : Icons.add_location,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 12),
-                Text(isEditing ? 'Edit Address' : 'Add Address'),
-              ],
-            ),
-            content: ValueListenableBuilder<bool>(
-              valueListenable: isSavingNotifier,
-              builder: (context, isSaving, _) {
-                return SizedBox(
-                  width: 400,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ValueListenableBuilder<bool>(
-                          valueListenable: isLocatingNotifier,
-                          builder: (context, isLocating, _) {
-                            return SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.tonalIcon(
-                                onPressed: isLocating || isSaving
-                                    ? null
-                                    : () async {
-                                  isLocatingNotifier.value = true;
-                                  try {
-                                    final addressData = await _profileService.getCurrentLocation();
-                                    addressController.text = addressData.address;
-                                    cityController.text = addressData.city;
-                                    stateController.text = addressData.state;
-                                    pincodeController.text = addressData.pincode;
+              title: Row(
+                children: [
+                  Icon(
+                    isEditing ? Icons.edit_location : Icons.add_location,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(isEditing ? 'Edit Address' : 'Add Address'),
+                ],
+              ),
+              content: ValueListenableBuilder<bool>(
+                valueListenable: isSavingNotifier,
+                builder: (context, isSaving, _) {
+                  return SizedBox(
+                    width: 400,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ValueListenableBuilder<bool>(
+                            valueListenable: isLocatingNotifier,
+                            builder: (context, isLocating, _) {
+                              return SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.tonalIcon(
+                                  onPressed: isLocating || isSaving
+                                      ? null
+                                      : () async {
+                                    isLocatingNotifier.value = true;
+                                    try {
+                                      final addressData = await _profileService.getCurrentLocation();
+                                      addressController.text = addressData.address;
+                                      cityController.text = addressData.city;
+                                      stateController.text = addressData.state;
+                                      pincodeController.text = addressData.pincode;
 
-                                    // ✅ Capture latitude and longitude from getCurrentLocation
-                                    latitudeNotifier.value = addressData.latitude;
-                                    longitudeNotifier.value = addressData.longitude;
+                                      // ✅ Capture latitude and longitude from getCurrentLocation
+                                      latitudeNotifier.value = addressData.latitude;
+                                      longitudeNotifier.value = addressData.longitude;
 
-                                    isLocationFetchedNotifier.value = true; // ✅ Mark location as fetched
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(
-                                            content: Text('Location fetched successfully'),
-                                            backgroundColor: Colors.green),
-                                      );
+                                      isLocationFetchedNotifier.value = true; // ✅ Mark location as fetched
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                              content: Text('Location fetched successfully'),
+                                              backgroundColor: Colors.green),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                              content: Text('Failed to get location: $e'),
+                                              backgroundColor: Colors.red),
+                                        );
+                                      }
+                                    } finally {
+                                      isLocatingNotifier.value = false;
                                     }
-                                  } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                            content: Text('Failed to get location: $e'),
-                                            backgroundColor: Colors.red),
-                                      );
-                                    }
-                                  } finally {
-                                    isLocatingNotifier.value = false;
-                                  }
-                                },
-                                icon: isLocating
-                                    ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2))
-                                    : const Icon(Icons.my_location),
-                                label: Text(isLocating ? 'Locating...' : 'Use Current Location'),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: isLocatingNotifier.value || isSaving
-                                ? null
-                                : () async {
-                              await _selectLocationOnMapForAddress(
-                                addressController,
-                                cityController,
-                                stateController,
-                                pincodeController,
-                                isLocatingNotifier,
-                                isLocationFetchedNotifier,
-                                latitudeNotifier,
-                                longitudeNotifier,
+                                  },
+                                  icon: isLocating
+                                      ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2))
+                                      : const Icon(Icons.my_location),
+                                  label: Text(isLocating ? 'Locating...' : 'Use Current Location'),
+                                ),
                               );
                             },
-                            icon: const Icon(Icons.map),
-                            label: const Text('Select Location on Map'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              foregroundColor: Colors.white,
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: isLocatingNotifier.value || isSaving
+                                  ? null
+                                  : () async {
+                                await _selectLocationOnMapForAddress(
+                                  addressController,
+                                  cityController,
+                                  stateController,
+                                  pincodeController,
+                                  isLocatingNotifier,
+                                  isLocationFetchedNotifier,
+                                  latitudeNotifier,
+                                  longitudeNotifier,
+                                );
+                              },
+                              icon: const Icon(Icons.map),
+                              label: const Text('Select Location on Map'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Colors.white,
+                              ),
                             ),
                           ),
-                        ),
 
-                        const SizedBox(height: 20),
+                          const SizedBox(height: 20),
 
-                        // ✅ Only show address fields after location is fetched
-                        ValueListenableBuilder<bool>(
-                          valueListenable: isLocationFetchedNotifier,
-                          builder: (context, isLocationFetched, _) {
-                            if (!isLocationFetched) {
-                              return Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.grey.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: Colors.grey.withValues(alpha: 0.3),
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    'Please fetch location to populate address fields',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: Colors.grey[600],
+                          // ✅ Only show address fields after location is fetched
+                          ValueListenableBuilder<bool>(
+                            valueListenable: isLocationFetchedNotifier,
+                            builder: (context, isLocationFetched, _) {
+                              if (!isLocationFetched) {
+                                return Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: Colors.grey.withValues(alpha: 0.3),
                                     ),
                                   ),
-                                ),
+                                  child: Center(
+                                    child: Text(
+                                      'Please fetch location to populate address fields',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Colors.grey[600],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextField(
+                                    controller: unitNameController,
+                                    decoration: InputDecoration(
+                                      labelText: 'Unit Name',
+                                      hintText: 'e.g., Main Office, Branch 1',
+                                      border: const OutlineInputBorder(),
+                                      prefixIcon: const Icon(Icons.business),
+                                      filled: true,
+                                      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                                    ),
+                                    textCapitalization: TextCapitalization.words,
+                                    enabled: !isSaving,
+                                  ),
+                                  const SizedBox(height: 20),
+
+                                  TextField(
+                                    controller: addressController,
+                                    decoration: InputDecoration(
+                                      labelText: 'Street Address',
+                                      border: const OutlineInputBorder(),
+                                      prefixIcon: const Icon(Icons.location_on_outlined),
+                                      filled: true,
+                                      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                                    ),
+                                    maxLines: 2,
+                                    enabled: !isSaving,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  TextField(
+                                    controller: cityController,
+                                    decoration: InputDecoration(
+                                      labelText: 'City',
+                                      border: const OutlineInputBorder(),
+                                      prefixIcon: const Icon(Icons.location_city),
+                                      filled: true,
+                                      fillColor: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest
+                                          .withValues(alpha: 0.3),
+                                    ),
+                                    textCapitalization: TextCapitalization.words,
+                                    readOnly: true,// Disable editing
+                                  ),
+
+                                  const SizedBox(height: 16),
+
+                                  TextField(
+                                    controller: stateController,
+                                    decoration: InputDecoration(
+                                      labelText: 'State',
+                                      border: const OutlineInputBorder(),
+                                      prefixIcon: const Icon(Icons.map),
+                                      filled: true,
+                                      fillColor: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest
+                                          .withValues(alpha: 0.3),
+                                    ),
+                                    textCapitalization: TextCapitalization.words,
+                                    readOnly: true,
+                                  ),
+
+                                  const SizedBox(height: 16),
+                                  TextField(
+                                    controller: pincodeController,
+                                    decoration: InputDecoration(
+                                      labelText: 'Pincode',
+                                      border: const OutlineInputBorder(),
+                                      prefixIcon: const Icon(Icons.mail),
+                                      filled: true,
+                                      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                                    ),
+                                    keyboardType: TextInputType.number,
+                                    readOnly: true,
+                                  ),
+                                ],
                               );
-                            }
-
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TextField(
-                                  controller: unitNameController,
-                                  decoration: InputDecoration(
-                                    labelText: 'Unit Name',
-                                    hintText: 'e.g., Main Office, Branch 1',
-                                    border: const OutlineInputBorder(),
-                                    prefixIcon: const Icon(Icons.business),
-                                    filled: true,
-                                    fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                                  ),
-                                  textCapitalization: TextCapitalization.words,
-                                  enabled: !isSaving,
-                                ),
-                                const SizedBox(height: 20),
-
-                                TextField(
-                                  controller: addressController,
-                                  decoration: InputDecoration(
-                                    labelText: 'Street Address',
-                                    border: const OutlineInputBorder(),
-                                    prefixIcon: const Icon(Icons.location_on_outlined),
-                                    filled: true,
-                                    fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                                  ),
-                                  maxLines: 2,
-                                  enabled: !isSaving,
-                                ),
-                                const SizedBox(height: 16),
-                                TextField(
-                                  controller: cityController,
-                                  decoration: InputDecoration(
-                                    labelText: 'City',
-                                    border: const OutlineInputBorder(),
-                                    prefixIcon: const Icon(Icons.location_city),
-                                    filled: true,
-                                    fillColor: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest
-                                        .withValues(alpha: 0.3),
-                                  ),
-                                  textCapitalization: TextCapitalization.words,
-                                  readOnly: true,// Disable editing
-                                ),
-
-                                const SizedBox(height: 16),
-
-                                TextField(
-                                  controller: stateController,
-                                  decoration: InputDecoration(
-                                    labelText: 'State',
-                                    border: const OutlineInputBorder(),
-                                    prefixIcon: const Icon(Icons.map),
-                                    filled: true,
-                                    fillColor: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest
-                                        .withValues(alpha: 0.3),
-                                  ),
-                                  textCapitalization: TextCapitalization.words,
-                                  readOnly: true,
-                                ),
-
-                                const SizedBox(height: 16),
-                                TextField(
-                                  controller: pincodeController,
-                                  decoration: InputDecoration(
-                                    labelText: 'Pincode',
-                                    border: const OutlineInputBorder(),
-                                    prefixIcon: const Icon(Icons.mail),
-                                    filled: true,
-                                    fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                                  ),
-                                  keyboardType: TextInputType.number,
-                                  readOnly: true,
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-            actions: [
-              TextButton(
-                onPressed: isSavingNotifier.value ? null : () {
-                  Navigator.of(context).pop();
-                },
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: isSavingNotifier.value
-                    ? null
-                    : () async {
-                  final unitName = unitNameController.text.trim();
-                  final addressText = addressController.text.trim();
-                  final city = cityController.text.trim();
-                  final state = stateController.text.trim();
-
-                  if (unitName.isEmpty || addressText.isEmpty || city.isEmpty || state.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Please fill all fields'),
-                          backgroundColor: Colors.orange),
-                    );
-                    return;
-                  }
-
-                  // Duplicate unit name check (case-insensitive, trimmed)
-                  final existingNames = (_company?.addresses ?? [])
-                      .asMap()
-                      .entries
-                      .where((e) => !(isEditing && e.key == index)) // ignore current when editing
-                      .map((e) => e.value.unitName.toLowerCase().trim())
-                      .toSet();
-
-                  if (existingNames.contains(unitName.toLowerCase())) {
-                    // Show a blocking dialog in front of the add/edit dialog to inform user
-                    await showDialog<void>(
-                      context: context,
-                      builder: (ctx) {
-                        return AlertDialog(
-                          title: const Text('Duplicate Unit Name'),
-                          content: const Text('An address with this unit name already exists.'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(ctx).pop(),
-                              child: const Text('OK'),
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                    return;
-                  }
-
-                  // Start saving: show loading indicator on the button
-                  isSavingNotifier.value = true;
-                  try {
-                    print('🏢 Profile Screen: Calling addOrUpdateAddress');
-                    print('   isEditing: $isEditing');
-                    print('   address.id: ${isEditing ? address.id : "null (new address)"}');
-                    print('   addressId to pass: ${isEditing ? address.id : null}');
-                    print('   latitude: ${latitudeNotifier.value}');
-                    print('   longitude: ${longitudeNotifier.value}');
-
-                    await _profileService.addOrUpdateAddress(
-                      companyId: widget.companyId,
-                      unitName: unitName,
-                      address: addressText,
-                      city: city,
-                      state: state,
-                      pincode: pincodeController.text.trim(),
-                      latitude: latitudeNotifier.value,
-                      longitude: longitudeNotifier.value,
-                      addressId: isEditing ? address.id : null,
-                      index: isEditing ? index : null,
-                    );
-
-                    await _loadProfile();
-
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            content: Text(isEditing ? 'Address updated' : 'Address added'),
-                            backgroundColor: Colors.green),
-                      );
-                      Navigator.of(context).pop();
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$e'), backgroundColor: Colors.red),
-                      );
-                    }
-                    isSavingNotifier.value = false;
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).brightness == Brightness.light
-                      ? Colors.yellow[600]
-                      : Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).brightness == Brightness.light
-                      ? Colors.black87
-                      : Colors.white,
-                ),
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: isSavingNotifier,
-                  builder: (context, isSaving, _) {
-                    return isSaving
-                        ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Theme.of(context).brightness == Brightness.light
-                              ? Colors.black87
-                              : Colors.white,
-                        ),
+                            },
+                          ),
+                        ],
                       ),
-                    )
-                        : Text(isEditing ? 'Update' : 'Add');
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
-            ],
-          );
-        });
-      },
-    );
+              actions: [
+                TextButton(
+                  onPressed: isSavingNotifier.value ? null : () {
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: isSavingNotifier.value
+                      ? null
+                      : () async {
+                    final unitName = unitNameController.text.trim();
+                    final addressText = addressController.text.trim();
+                    final city = cityController.text.trim();
+                    final state = stateController.text.trim();
+
+                    if (unitName.isEmpty || addressText.isEmpty || city.isEmpty || state.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('Please fill all fields'),
+                            backgroundColor: Colors.orange),
+                      );
+                      return;
+                    }
+
+                    // Duplicate unit name check (case-insensitive, trimmed)
+                    final existingNames = (_company?.addresses ?? [])
+                        .asMap()
+                        .entries
+                        .where((e) => !(isEditing && e.key == index)) // ignore current when editing
+                        .map((e) => e.value.unitName.toLowerCase().trim())
+                        .toSet();
+
+                    if (existingNames.contains(unitName.toLowerCase())) {
+                      // Show a blocking dialog in front of the add/edit dialog to inform user
+                      await showDialog<void>(
+                        context: context,
+                        builder: (ctx) {
+                          return AlertDialog(
+                            title: const Text('Duplicate Unit Name'),
+                            content: const Text('An address with this unit name already exists.'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: const Text('OK'),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                      return;
+                    }
+
+                    // Start saving: show loading indicator on the button
+                    isSavingNotifier.value = true;
+                    try {
+                      print('🏢 Profile Screen: Calling addOrUpdateAddress');
+                      print('   isEditing: $isEditing');
+                      print('   address.id: ${isEditing ? address.id : "null (new address)"}');
+                      print('   addressId to pass: ${isEditing ? address.id : null}');
+                      print('   latitude: ${latitudeNotifier.value}');
+                      print('   longitude: ${longitudeNotifier.value}');
+
+                      await _profileService.addOrUpdateAddress(
+                        companyId: widget.companyId,
+                        unitName: unitName,
+                        address: addressText,
+                        city: city,
+                        state: state,
+                        pincode: pincodeController.text.trim(),
+                        latitude: latitudeNotifier.value,
+                        longitude: longitudeNotifier.value,
+                        addressId: isEditing ? address.id : null,
+                        index: isEditing ? index : null,
+                      );
+
+                      await _loadProfile();
+
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: Text(isEditing ? 'Address updated' : 'Address added'),
+                              backgroundColor: Colors.green),
+                        );
+                        Navigator.of(context).pop();
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('$e'), backgroundColor: Colors.red),
+                        );
+                      }
+                      isSavingNotifier.value = false;
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).brightness == Brightness.light
+                        ? Colors.yellow[600]
+                        : Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).brightness == Brightness.light
+                        ? Colors.black87
+                        : Colors.white,
+                  ),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: isSavingNotifier,
+                    builder: (context, isSaving, _) {
+                      return isSaving
+                          ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Theme.of(context).brightness == Brightness.light
+                                ? Colors.black87
+                                : Colors.white,
+                          ),
+                        ),
+                      )
+                          : Text(isEditing ? 'Update' : 'Add');
+                    },
+                  ),
+                ),
+              ],
+            );
+          });
+        },
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -956,8 +945,8 @@ final company = CompanyRegistration(
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Failed to delete address: $e'),
-              backgroundColor: Colors.red
+                content: Text('Failed to delete address: $e'),
+                backgroundColor: Colors.red
             ),
           );
         }
@@ -993,7 +982,7 @@ final company = CompanyRegistration(
 
     try {
       // Add the registration address to the addresses list with "Main Office" as unit name
-        await _profileService.addOrUpdateAddress(
+      await _profileService.addOrUpdateAddress(
         companyId: widget.companyId,
         unitName: _mainOfficeUnitName,
         address: _company!.address,
@@ -1058,226 +1047,226 @@ final company = CompanyRegistration(
             builder: (context, setDialogState) {
               return AlertDialog(
                 title: const Text('Edit Contact Person Details'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          // ✅ Don't close dialog, just pick contact and populate fields
-                          try {
-                            final contactData = await _profileService.pickContact();
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            // ✅ Don't close dialog, just pick contact and populate fields
+                            try {
+                              final contactData = await _profileService.pickContact();
 
-                            // Populate fields with picked contact data
-                            setDialogState(() {
-                              nameController.text = contactData.name;
-                              phoneController.text = contactData.phone;
-                              selectedCountryCode = contactData.countryCode;
-                              // Validate phone immediately after populating
-                              if (contactData.phone.length < 10) {
-                                phoneError = 'Must be 10 digits';
-                              } else if (!_profileService.isValidPhoneNumber(contactData.phone)) {
-                                phoneError = 'Invalid phone';
+                              // Populate fields with picked contact data
+                              setDialogState(() {
+                                nameController.text = contactData.name;
+                                phoneController.text = contactData.phone;
+                                selectedCountryCode = contactData.countryCode;
+                                // Validate phone immediately after populating
+                                if (contactData.phone.length < 10) {
+                                  phoneError = 'Must be 10 digits';
+                                } else if (!_profileService.isValidPhoneNumber(contactData.phone)) {
+                                  phoneError = 'Invalid phone';
+                                } else {
+                                  phoneError = null;
+                                }
+                              });
+
+                              // Show success feedback
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Contact selected! Review and save.'),
+                                  backgroundColor: Colors.green,
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            } on ContactPermissionException catch (e) {
+                              if (e.isPermanentlyDenied) {
+                                _showPermissionDialog();
                               } else {
-                                phoneError = null;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(e.message),
+                                    backgroundColor: Colors.orange,
+                                  ),
+                                );
                               }
-                            });
-
-                            // Show success feedback
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Contact selected! Review and save.'),
-                                backgroundColor: Colors.green,
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          } on ContactPermissionException catch (e) {
-                            if (e.isPermanentlyDenied) {
-                              _showPermissionDialog();
-                            } else {
+                            } catch (e) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(e.message),
-                                  backgroundColor: Colors.orange,
+                                  content: Text('Failed to pick contact: $e'),
+                                  backgroundColor: Colors.red,
                                 ),
                               );
                             }
-                          } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Failed to pick contact: $e'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
+                          },
+                          icon: const Icon(Icons.contacts),
+                          label: const Text('Pick from Contacts'),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: nameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Name',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.person),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      // Country Code Dropdown
+                      DropdownButtonFormField<String>(
+                        value: selectedCountryCode,
+                        decoration: const InputDecoration(
+                          labelText: 'Country Code',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.flag),
+                        ),
+                        items: countryCodes.map((country) {
+                          return DropdownMenuItem<String>(
+                            value: country['code'],
+                            child: Text(
+                              '${country['code']} ${country['country']}',
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setDialogState(() {
+                            selectedCountryCode = value!;
+                          });
                         },
-                        icon: const Icon(Icons.contacts),
-                        label: const Text('Pick from Contacts'),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Name',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.person),
+                      const SizedBox(height: 12),
+                      // Phone Number Field
+                      TextField(
+                        controller: phoneController,
+                        decoration: InputDecoration(
+                          labelText: 'Phone Number',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.phone),
+                          helperText: 'Enter 10-digit mobile number',
+                          errorText: phoneError,
+                          counterText: '',
+                        ),
+                        keyboardType: TextInputType.phone,
+                        maxLength: 10,
+                        style: const TextStyle(fontSize: 16, letterSpacing: 1.2),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        onChanged: (value) {
+                          setDialogState(() {
+                            if (value.isEmpty) {
+                              phoneError = null;
+                            } else if (value.length < 10) {
+                              phoneError = 'Must be 10 digits';
+                            } else if (!_profileService
+                                .isValidPhoneNumber(value)) {
+                              phoneError = 'Invalid phone';
+                            } else {
+                              phoneError = null;
+                            }
+                          });
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    // Country Code Dropdown
-                    DropdownButtonFormField<String>(
-                      value: selectedCountryCode,
-                      decoration: const InputDecoration(
-                        labelText: 'Country Code',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.flag),
+                      const SizedBox(height: 12),
+                      // Email Field
+                      TextField(
+                        controller: emailController,
+                        decoration: InputDecoration(
+                          labelText: 'Email (Optional)',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.email),
+                          helperText: 'Enter a valid email address',
+                          errorText: emailError,
+                        ),
+                        keyboardType: TextInputType.emailAddress,
+                        onChanged: (value) {
+                          setDialogState(() {
+                            if (value.isEmpty) {
+                              emailError = null;
+                            } else if (!_isValidEmail(value)) {
+                              emailError = 'Invalid email address';
+                            } else {
+                              emailError = null;
+                            }
+                          });
+                        },
                       ),
-                      items: countryCodes.map((country) {
-                        return DropdownMenuItem<String>(
-                          value: country['code'],
-                          child: Text(
-                            '${country['code']} ${country['country']}',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        setDialogState(() {
-                          selectedCountryCode = value!;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    // Phone Number Field
-                    TextField(
-                      controller: phoneController,
-                      decoration: InputDecoration(
-                        labelText: 'Phone Number',
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.phone),
-                        helperText: 'Enter 10-digit mobile number',
-                        errorText: phoneError,
-                        counterText: '',
-                      ),
-                      keyboardType: TextInputType.phone,
-                      maxLength: 10,
-                      style: const TextStyle(fontSize: 16, letterSpacing: 1.2),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
-                      onChanged: (value) {
-                        setDialogState(() {
-                          if (value.isEmpty) {
-                            phoneError = null;
-                          } else if (value.length < 10) {
-                            phoneError = 'Must be 10 digits';
-                          } else if (!_profileService
-                              .isValidPhoneNumber(value)) {
-                            phoneError = 'Invalid phone';
-                          } else {
-                            phoneError = null;
-                          }
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    // Email Field
-                    TextField(
-                      controller: emailController,
-                      decoration: InputDecoration(
-                        labelText: 'Email (Optional)',
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.email),
-                        helperText: 'Enter a valid email address',
-                        errorText: emailError,
-                      ),
-                      keyboardType: TextInputType.emailAddress,
-                      onChanged: (value) {
-                        setDialogState(() {
-                          if (value.isEmpty) {
-                            emailError = null;
-                          } else if (!_isValidEmail(value)) {
-                            emailError = 'Invalid email address';
-                          } else {
-                            emailError = null;
-                          }
-                        });
-                      },
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: phoneError != null || emailError != null
-                      ? null
-                      : () async {
-                    try {
-                      // Show loading dialog
-                      if (mounted) {
-                        showDialog(
-                          context: context,
-                          barrierDismissible: false,
-                          builder: (context) => const Center(
-                            child: CircularProgressIndicator(),
-                          ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed: phoneError != null || emailError != null
+                        ? null
+                        : () async {
+                      try {
+                        // Show loading dialog
+                        if (mounted) {
+                          showDialog(
+                            context: context,
+                            barrierDismissible: false,
+                            builder: (context) => const Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          );
+                        }
+
+                        await _profileService.updateContactDetails(
+                          companyId: widget.companyId,
+                          name: nameController.text.trim(),
+                          phone: phoneController.text.trim(),
+                          email: emailController.text.trim(),
+                          countryCode: selectedCountryCode,
                         );
+
+                        // Reload profile data
+                        await _loadProfile();
+
+                        if (mounted) {
+                          // Close loading dialog
+                          Navigator.of(context).pop();
+
+                          // Show success message
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text('Contact details updated successfully'),
+                                backgroundColor: Colors.green),
+                          );
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          // Close loading dialog if still open
+                          Navigator.of(context).pop();
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content: Text('Failed to update: $e'),
+                                backgroundColor: Colors.red),
+                          );
+                        }
+                      } finally {
+                        if (mounted && Navigator.canPop(context)) {
+                          Navigator.of(context).pop(); // Close edit dialog
+                        }
                       }
-
-                      await _profileService.updateContactDetails(
-                        companyId: widget.companyId,
-                        name: nameController.text.trim(),
-                        phone: phoneController.text.trim(),
-                        email: emailController.text.trim(),
-                        countryCode: selectedCountryCode,
-                      );
-
-                      // Reload profile data
-                      await _loadProfile();
-
-                      if (mounted) {
-                        // Close loading dialog
-                        Navigator.of(context).pop();
-
-                        // Show success message
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Contact details updated successfully'),
-                              backgroundColor: Colors.green),
-                        );
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        // Close loading dialog if still open
-                        Navigator.of(context).pop();
-
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text('Failed to update: $e'),
-                              backgroundColor: Colors.red),
-                        );
-                      }
-                    } finally {
-                      if (mounted && Navigator.canPop(context)) {
-                        Navigator.of(context).pop(); // Close edit dialog
-                      }
-                    }
-                  },
-                  child: const Text('Save'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+                    },
+                    child: const Text('Save'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
     } finally {
       // ✅ Dispose controllers after dialog closes and all widget updates complete
       // Use addPostFrameCallback to ensure no widget is still using the controllers
@@ -1961,341 +1950,341 @@ final company = CompanyRegistration(
     final gstController = TextEditingController(text: _company?.gst ?? '');
 
     try {
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final theme = Theme.of(context);
-            final isDarkMode = theme.brightness == Brightness.dark;
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              final theme = Theme.of(context);
+              final isDarkMode = theme.brightness == Brightness.dark;
 
 
 
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              title: Container(
-                padding: const EdgeInsets.only(left: 0, right: 0, bottom: 12),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: theme.colorScheme.outline.withValues(alpha: 0.2),
+              return AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                title: Container(
+                  padding: const EdgeInsets.only(left: 0, right: 0, bottom: 12),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                      ),
                     ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.edit_note,
-                        color: theme.colorScheme.primary,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Edit Company Details',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              content: SingleChildScrollView(
-
-                child: SizedBox(
-                  width: 450,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-
-                      // Company Name Field
-                      _buildFormFieldLabel(theme, 'Company Name*'),
-                      const SizedBox(height: 5),
                       Container(
+                        padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: theme.colorScheme.primary.withValues(alpha: 0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: TextField(
-                          controller: nameController,
-                          decoration: _buildInputDecoration(
-                            theme: theme,
-                            label: 'Company Name',
-                            icon: Icons.domain,
-                            hint: 'Enter your company name',
-                          ),
-                          textCapitalization: TextCapitalization.words,
-                          enabled: !isSaving,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w500,
+                        child: Icon(
+                          Icons.edit_note,
+                          color: theme.colorScheme.primary,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Edit Company Details',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+                content: SingleChildScrollView(
 
-                      // Industry Type Dropdown
-                      _buildFormFieldLabel(theme, 'Industry Type*'),
-                      const SizedBox(height: 10),
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: theme.colorScheme.primary.withValues(alpha: 0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Container(
+                  child: SizedBox(
+                    width: 450,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+
+                        // Company Name Field
+                        _buildFormFieldLabel(theme, 'Company Name*'),
+                        const SizedBox(height: 5),
+                        Container(
                           decoration: BoxDecoration(
-                            border: Border.all(
-                              color: theme.colorScheme.outline.withValues(alpha: 0.25),
-                              width: 1.5,
-                            ),
                             borderRadius: BorderRadius.circular(14),
-                            color: isDarkMode
-                                ? theme.colorScheme.surface
-                                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                            boxShadow: [
+                              BoxShadow(
+                                color: theme.colorScheme.primary.withValues(alpha: 0.05),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 0),
-                            child: Focus(
-                              child: DropdownSearch<String>(
-                                popupProps: PopupProps.menu(
-                                  showSearchBox: true,
-                                  searchFieldProps: TextFieldProps(
-                                    decoration: InputDecoration(
-                                      hintText: "Search industry...",
-                                      prefixIcon: const Icon(Icons.search),
-                                      border: const OutlineInputBorder(),
-                                    ),
-                                  ),
-                                  constraints: const BoxConstraints(maxHeight: 320),
-                                ),
-                                items: industries.map((e) => e['name']!).toList(),
-                                dropdownDecoratorProps: DropDownDecoratorProps(
-                                  dropdownSearchDecoration: InputDecoration(
-                                    hintText: "Select or search industry",
-                                    prefixIcon: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                                      child: Icon(
-                                        Icons.category,
-                                        color: theme.colorScheme.primary,
-                                        size: 20,
+                          child: TextField(
+                            controller: nameController,
+                            decoration: _buildInputDecoration(
+                              theme: theme,
+                              label: 'Company Name',
+                              icon: Icons.domain,
+                              hint: 'Enter your company name',
+                            ),
+                            textCapitalization: TextCapitalization.words,
+                            enabled: !isSaving,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Industry Type Dropdown
+                        _buildFormFieldLabel(theme, 'Industry Type*'),
+                        const SizedBox(height: 10),
+                        Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: theme.colorScheme.primary.withValues(alpha: 0.05),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: theme.colorScheme.outline.withValues(alpha: 0.25),
+                                width: 1.5,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              color: isDarkMode
+                                  ? theme.colorScheme.surface
+                                  : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 0),
+                              child: Focus(
+                                child: DropdownSearch<String>(
+                                  popupProps: PopupProps.menu(
+                                    showSearchBox: true,
+                                    searchFieldProps: TextFieldProps(
+                                      decoration: InputDecoration(
+                                        hintText: "Search industry...",
+                                        prefixIcon: const Icon(Icons.search),
+                                        border: const OutlineInputBorder(),
                                       ),
                                     ),
-                                    border: InputBorder.none,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 14,
-                                    ),
-                                    hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                                    constraints: const BoxConstraints(maxHeight: 320),
+                                  ),
+                                  items: industries.map((e) => e['name']!).toList(),
+                                  dropdownDecoratorProps: DropDownDecoratorProps(
+                                    dropdownSearchDecoration: InputDecoration(
+                                      hintText: "Select or search industry",
+                                      prefixIcon: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        child: Icon(
+                                          Icons.category,
+                                          color: theme.colorScheme.primary,
+                                          size: 20,
+                                        ),
+                                      ),
+                                      border: InputBorder.none,
+                                      contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 14,
+                                      ),
+                                      hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                                        color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                                      ),
                                     ),
                                   ),
+                                  selectedItem: dialogSelectedIndustryName,
+                                  onChanged: (value) {
+                                    if (value != null) {
+                                      final selected = industries.firstWhere((e) => e['name'] == value);
+                                      setDialogState(() {
+                                        dialogSelectedIndustryId = selected['id'];
+                                        dialogSelectedIndustryName = selected['name'];
+                                      });
+                                    }
+                                  },
+                                  validator: (value) =>
+                                  value == null ? "Please select industry type" : null,
                                 ),
-                                selectedItem: dialogSelectedIndustryName,
-                                onChanged: (value) {
-                                  if (value != null) {
-                                    final selected = industries.firstWhere((e) => e['name'] == value);
-                                    setDialogState(() {
-                                      dialogSelectedIndustryId = selected['id'];
-                                      dialogSelectedIndustryName = selected['name'];
-                                    });
-                                  }
-                                },
-                                validator: (value) =>
-                                value == null ? "Please select industry type" : null,
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 12),
 
-                      // GST Number Field
-                      _buildFormFieldLabel(theme, 'GST Number (Optional)'),
-                      const SizedBox(height: 10),
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: theme.colorScheme.primary.withValues(alpha: 0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
+                        // GST Number Field
+                        _buildFormFieldLabel(theme, 'GST Number (Optional)'),
+                        const SizedBox(height: 10),
+                        Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: theme.colorScheme.primary.withValues(alpha: 0.05),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: TextField(
+                            controller: gstController,
+                            decoration: _buildInputDecoration(
+                              theme: theme,
+                              label: 'GST Number',
+                              icon: Icons.receipt,
+                              hint: 'e.g., 27AABCU9603R1Z5',
                             ),
-                          ],
-                        ),
-                        child: TextField(
-                          controller: gstController,
-                          decoration: _buildInputDecoration(
-                            theme: theme,
-                            label: 'GST Number',
-                            icon: Icons.receipt,
-                            hint: 'e.g., 27AABCU9603R1Z5',
-                          ),
-                          textCapitalization: TextCapitalization.characters,
-                          enabled: !isSaving,
-                          maxLength: 15,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(RegExp(r'[0-9A-Za-z]')),
-                            LengthLimitingTextInputFormatter(15),
-                          ],
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      // GST Validation Error Message
-                      if (gstController.text.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8, left: 4),
-                          child: Text(
-                            _validateGST(gstController.text) ?? 'Valid GST number',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: _validateGST(gstController.text) == null
-                                  ? Colors.green
-                                  : Colors.red,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w400,
+                            textCapitalization: TextCapitalization.characters,
+                            enabled: !isSaving,
+                            maxLength: 15,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(RegExp(r'[0-9A-Za-z]')),
+                              LengthLimitingTextInputFormatter(15),
+                            ],
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                        )
+                        ),
+                        // GST Validation Error Message
+                        if (gstController.text.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, left: 4),
+                            child: Text(
+                              _validateGST(gstController.text) ?? 'Valid GST number',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: _validateGST(gstController.text) == null
+                                    ? Colors.green
+                                    : Colors.red,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          )
 
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              actions: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    TextButton(
-                      onPressed: isSaving ? null : () {
-                        Navigator.of(context).pop();
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                actions: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: isSaving ? null : () {
+                          Navigator.of(context).pop();
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        ),
+                        child: const Text('Cancel'),
                       ),
-                      child: const Text('Cancel'),
-                    ),
-                    ElevatedButton(
-                      onPressed: isSaving
-                          ? null
-                          : () async {
-                        final companyName = nameController.text.trim();
-                        final gst = gstController.text.trim();
+                      ElevatedButton(
+                        onPressed: isSaving
+                            ? null
+                            : () async {
+                          final companyName = nameController.text.trim();
+                          final gst = gstController.text.trim();
 
-                        if (companyName.isEmpty || dialogSelectedIndustryName == null) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: const Text('Please fill all required fields (marked with *)'),
-                              backgroundColor: Colors.orange.shade700,
-                            ),
-                          );
-                          return;
-                        }
-
-                        // Validate GST if provided
-                        if (gst.isNotEmpty) {
-                          final gstError = _validateGST(gst);
-                          if (gstError != null) {
+                          if (companyName.isEmpty || dialogSelectedIndustryName == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(gstError),
-                                backgroundColor: Colors.red.shade700,
+                                content: const Text('Please fill all required fields (marked with *)'),
+                                backgroundColor: Colors.orange.shade700,
                               ),
                             );
                             return;
                           }
-                        }
 
-                        setDialogState(() => isSaving = true);
-                        try {
-                          await _profileService.updateCompanyDetails(
-                            companyId: widget.companyId,
-                            companyName: companyName,
-                            industry: dialogSelectedIndustryName!,
-                            gst: gst.isNotEmpty ? gst : null,
-                            industryId: dialogSelectedIndustryId,
-                          );
-
-                          await _loadProfile();
-
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text('✅ Company details updated successfully'),
-                                backgroundColor: Colors.green.shade700,
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                            // Close dialog after successful update
-                            Navigator.of(context).pop();
+                          // Validate GST if provided
+                          if (gst.isNotEmpty) {
+                            final gstError = _validateGST(gst);
+                            if (gstError != null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(gstError),
+                                  backgroundColor: Colors.red.shade700,
+                                ),
+                              );
+                              return;
+                            }
                           }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Error: $e'),
-                                backgroundColor: Colors.red.shade700,
-                              ),
+
+                          setDialogState(() => isSaving = true);
+                          try {
+                            await _profileService.updateCompanyDetails(
+                              companyId: widget.companyId,
+                              companyName: companyName,
+                              industry: dialogSelectedIndustryName!,
+                              gst: gst.isNotEmpty ? gst : null,
+                              industryId: dialogSelectedIndustryId,
                             );
+
+                            await _loadProfile();
+
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: const Text('✅ Company details updated successfully'),
+                                  backgroundColor: Colors.green.shade700,
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                              // Close dialog after successful update
+                              Navigator.of(context).pop();
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Error: $e'),
+                                  backgroundColor: Colors.red.shade700,
+                                ),
+                              );
+                            }
+                            setDialogState(() => isSaving = false);
                           }
-                          setDialogState(() => isSaving = false);
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.colorScheme.primary,
-                        foregroundColor: theme.colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        disabledBackgroundColor: theme.colorScheme.primary.withValues(alpha: 0.5),
-                      ),
-                      child: isSaving
-                          ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            theme.colorScheme.onPrimary,
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: theme.colorScheme.primary,
+                          foregroundColor: theme.colorScheme.onPrimary,
+                          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
                           ),
+                          disabledBackgroundColor: theme.colorScheme.primary.withValues(alpha: 0.5),
                         ),
-                      )
-                          : const Text('Save Changes'),
-                    ),
+                        child: isSaving
+                            ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              theme.colorScheme.onPrimary,
+                            ),
+                          ),
+                        )
+                            : const Text('Save Changes'),
+                      ),
 
-                  ],
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+                    ],
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
     } finally {
       nameController.dispose();
       gstController.dispose();
@@ -2394,9 +2383,9 @@ final company = CompanyRegistration(
           borderRadius: BorderRadius.circular(20),
           border: isDarkMode
               ? Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.25),
-                  width: 1,
-                )
+            color: theme.colorScheme.primary.withValues(alpha: 0.25),
+            width: 1,
+          )
               : null,
         ),
         child: Column(
@@ -2440,14 +2429,14 @@ final company = CompanyRegistration(
                         ),
                         child: ClipOval(
                           child: _company!.logoUrl != null &&
-                                  _company!.logoUrl!.isNotEmpty
+                              _company!.logoUrl!.isNotEmpty
                               ? Image.network(
-                                  _company!.logoUrl!,
-                                  fit: BoxFit.cover,
-                                  width: 96,
-                                  height: 96,
-                                  errorBuilder: (_, __, ___) => _buildLogoPlaceholder(theme),
-                                )
+                            _company!.logoUrl!,
+                            fit: BoxFit.cover,
+                            width: 96,
+                            height: 96,
+                            errorBuilder: (_, __, ___) => _buildLogoPlaceholder(theme),
+                          )
                               : _buildLogoPlaceholder(theme),
                         ),
                       ),
@@ -2641,7 +2630,7 @@ final company = CompanyRegistration(
                                 ? onColor
                                 : accentColor.withValues(alpha: 0.5),
                             fontWeight:
-                                hasGst ? FontWeight.w700 : FontWeight.w400,
+                            hasGst ? FontWeight.w700 : FontWeight.w400,
                             fontSize: 14,
                             fontStyle: hasGst
                                 ? FontStyle.normal
@@ -2701,7 +2690,7 @@ final company = CompanyRegistration(
                 width: double.infinity,
                 child: FilledButton.icon(
                   onPressed:
-                      _company == null ? null : _showEditCompanyDetailsDialog,
+                  _company == null ? null : _showEditCompanyDetailsDialog,
                   icon: const Icon(Icons.edit_rounded, size: 17),
                   label: const Text(
                     'Edit Company Details',
@@ -3359,44 +3348,44 @@ final company = CompanyRegistration(
                           SizedBox(
                             width: double.infinity,
                             child: _isMigratingAddress
-                              ? FilledButton(
-                                  onPressed: null,
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
-                                    backgroundColor: theme.colorScheme.primary,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor: AlwaysStoppedAnimation<Color>(
-                                            theme.colorScheme.onPrimary,
-                                          ),
-                                        ),
+                                ? FilledButton(
+                              onPressed: null,
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                backgroundColor: theme.colorScheme.primary,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        theme.colorScheme.onPrimary,
                                       ),
-                                      const SizedBox(width: 12),
-                                      Text(
-                                        'Adding Address...',
-                                        style: TextStyle(
-                                          color: theme.colorScheme.onPrimary,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                )
-                              : FilledButton.icon(
-                                  onPressed: () => _migrateRegistrationAddress(),
-                                  icon: const Icon(Icons.add_location, size: 18),
-                                  label: const Text('Add to Address List'),
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
-                                    backgroundColor: theme.colorScheme.primary,
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    'Adding Address...',
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onPrimary,
+                                    ),
                                   ),
-                                ),
+                                ],
+                              ),
+                            )
+                                : FilledButton.icon(
+                              onPressed: () => _migrateRegistrationAddress(),
+                              icon: const Icon(Icons.add_location, size: 18),
+                              label: const Text('Add to Address List'),
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                backgroundColor: theme.colorScheme.primary,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -3858,6 +3847,10 @@ final company = CompanyRegistration(
 
   Widget _docRow(String title, List<String> urls, String storageFolder) {
     final theme = Theme.of(context);
+    // Get document count from pre-fetched documents
+    final documentCount = _documentUrls[storageFolder]?.length ?? 0;
+    final hasDocuments = documentCount > 0;
+
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -3889,27 +3882,32 @@ final company = CompanyRegistration(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  // const SizedBox(height: 4),
-                  // Text(
-                  //   '${urls.length} file(s)',
-                  //   style: theme.textTheme.bodySmall?.copyWith(
-                  //     color:
-                  //     theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  //   ),
-                  // ),
+                  if (hasDocuments)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '$documentCount file(s) uploaded',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.green[700],
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-            OutlinedButton.icon(
-              label: const Text('View'),
-              onPressed: () =>
-                  _fetchAndViewDocuments(storageFolder, title),
-              style: OutlinedButton.styleFrom(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            // Show View button only when documents are uploaded
+            if (hasDocuments) ...[
+              OutlinedButton.icon(
+                label: const Text('View'),
+                onPressed: () =>
+                    _fetchAndViewDocuments(storageFolder, title),
+                style: OutlinedButton.styleFrom(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 8),
+            ],
             ElevatedButton.icon(
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Add'),

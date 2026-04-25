@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -15,7 +14,6 @@ import '../help_support/help_support_screen.dart';
 import '../job_posting/job_posting_screen.dart';
 import '../notification/notification_screen.dart';
 import '../profile/profile_screen.dart';
-import '../registration/registration_flow_screen.dart';
 
 import '../work/work_screen.dart';
 
@@ -971,64 +969,60 @@ class _HomeDashboardState extends State<HomeDashboard> {
                      },
                    ),
 
-                   ListTile(
-                     leading: Icon(Icons.support_agent, color: Theme.of(context).iconTheme.color),
-                     title: Text("Help & Support", style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
-                     onTap: () async {
-                       // Resolve companyId and companyName for this user.
-                       final userData = await context.read<AuthCubit>().authRepository.getUserData(widget.userId);
-                       String? companyId;
-                       String? companyName;
+                    ListTile(
+                      leading: Icon(Icons.support_agent, color: Theme.of(context).iconTheme.color),
+                      title: Text("Help & Support", style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
+                      onTap: () async {
+                        try {
+                          // Show loading indicator
+                          showDialog(
+                            context: context,
+                            barrierDismissible: false,
+                            builder: (context) => const Center(child: CircularProgressIndicator()),
+                          );
 
-                       if (userData != null && userData['companyId'] is String && (userData['companyId'] as String).isNotEmpty) {
-                         companyId = userData['companyId'] as String;
-                       }
+                          // Fetch company profile from API
+                          final response = await CompanyApiService.getCompanyProfile();
 
-                       // If not present on user doc, search companies_users by userId
-                       if (companyId == null) {
-                         final q = await FirebaseFirestore.instance
-                             .collection('companies_users')
-                             .where('userId', isEqualTo: widget.userId)
-                             .limit(1)
-                             .get();
-                         if (q.docs.isNotEmpty) {
-                           companyId = q.docs.first.id;
-                         }
-                       }
+                          if (!mounted) return;
+                          Navigator.pop(context); // Close loading dialog
 
-                       // Fetch company name
-                       if (companyId != null) {
-                         final companyDoc = await FirebaseFirestore.instance
-                             .collection('companies_users')
-                             .doc(companyId)
-                             .get();
-                         if (companyDoc.exists) {
-                           companyName = companyDoc.data()?['companyName'] as String?;
-                         }
-                       }
+                          if (response['success'] == true) {
+                            final data = response['data'] as Map<String, dynamic>;
+                            final companyId = data['id'] as String;
+                            final companyName = data['companyName'] as String;
 
-                       if (companyId == null || companyName == null) {
-                         // No company linked — prompt registration
-                         ScaffoldMessenger.of(context).showSnackBar(
-                           const SnackBar(content: Text('No company linked to your account. Please register.'), backgroundColor: Colors.orange),
-                         );
-                         Navigator.push(
-                           context,
-                           MaterialPageRoute(builder: (_) => RegistrationFlowScreen(userId: widget.userId)),
-                         );
-                         return;
-                       }
-
-                       // Navigate to Help & Support with resolved companyId and companyName
-                       Navigator.push(
-                         context,
-                         MaterialPageRoute(builder: (_) => HelpSupportPage(
-                           companyId: companyId!,
-                           companyName: companyName!,
-                         )),
-                       );
-                     },
-                   ),
+                            // Navigate to Help & Support with company data from API
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => HelpSupportPage(
+                                  companyId: companyId,
+                                  companyName: companyName,
+                                ),
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to load company profile: ${response['error']}'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            Navigator.pop(context); // Close loading dialog if still open
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Error: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
                    ListTile(
                      leading: Icon(Icons.notifications_active, color: Theme.of(context).iconTheme.color),
                      title: Text("Notifications", style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
@@ -1042,20 +1036,20 @@ class _HomeDashboardState extends State<HomeDashboard> {
                      },
                    ),
 
-                   ListTile(
-                     leading: Icon(Icons.admin_panel_settings, color: Theme.of(context).iconTheme.color),
-                     title: Text("Admin Dashboard", style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
-                     onTap: () {
-                       Navigator.pop(context); // Close drawer
-                       Navigator.push(
-                         context,
-                         MaterialPageRoute(
-                           builder: (_) => const AdminDashboardScreen(),
-                         ),
-                       );
-                     },
-                   ),
-
+                   // ListTile(
+                   //   leading: Icon(Icons.admin_panel_settings, color: Theme.of(context).iconTheme.color),
+                   //   title: Text("Admin Dashboard", style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
+                   //   onTap: () {
+                   //     Navigator.pop(context); // Close drawer
+                   //     Navigator.push(
+                   //       context,
+                   //       MaterialPageRoute(
+                   //         builder: (_) => const AdminDashboardScreen(),
+                   //       ),
+                   //     );
+                   //   },
+                   // ),
+                   //
                    const Divider(),
 
                    ListTile(
@@ -1468,88 +1462,115 @@ class _HomeDashboardState extends State<HomeDashboard> {
                ],
              ),
              const SizedBox(height: 16),
-             Row(children: [
-               _quickAction('Post New Job', Icons.add_box_outlined, () async {
-                 // Resolve companyId for the user
-                 final userData = await context.read<AuthCubit>().authRepository.getUserData(widget.userId);
-                 String? companyId;
+              Row(children: [
+                _quickAction('Post New Job', Icons.add_box_outlined, () async {
+                  try {
+                    // Show loading indicator
+                    showDialog(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (context) => const Center(child: CircularProgressIndicator()),
+                    );
 
-                 if (userData != null && userData['companyId'] is String && (userData['companyId'] as String).isNotEmpty) {
-                   companyId = userData['companyId'] as String;
-                 }
+                    // Fetch company profile from API
+                    final response = await CompanyApiService.getCompanyProfile();
 
-                 // If not present on user doc, search companies_users by userId
-                 if (companyId == null) {
-                   final q = await FirebaseFirestore.instance
-                       .collection('companies_users')
-                       .where('userId', isEqualTo: widget.userId)
-                       .limit(1)
-                       .get();
-                   if (q.docs.isNotEmpty) {
-                     companyId = q.docs.first.id;
-                   }
-                 }
+                    if (!mounted) return;
+                    Navigator.pop(context); // Close loading dialog
 
-                 if (companyId == null) {
-                   // No company linked — prompt registration
-                   if (!context.mounted) return;
-                   ScaffoldMessenger.of(context).showSnackBar(
-                     const SnackBar(
-                       content: Text('No company linked to your account. Please register.'),
-                       backgroundColor: Colors.orange,
-                     ),
-                   );
-                   Navigator.push(
-                     context,
-                     MaterialPageRoute(builder: (_) => RegistrationFlowScreen(userId: widget.userId)),
-                   );
-                   return;
-                 }
+                    if (response['success'] == true) {
+                      final data = response['data'] as Map<String, dynamic>;
+                      final companyId = data['id'] as String;
 
-                 // Navigate to JobPostingPage with resolved companyId
-                 if (!context.mounted) return;
-                 Navigator.push(
-                   context,
-                   MaterialPageRoute(
-                     builder: (_) => JobPostingPage(companyId: companyId!),
-                   ),
-                 );
-               }),
-               const SizedBox(width: 12),
-               _quickAction('View Active Jobs', Icons.view_list_outlined, () {
-                 // Navigate to Work Page to see active jobs
-                 Navigator.push(
-                   context,
-                   MaterialPageRoute(
-                     builder: (_) => WorkPage(companyId: widget.companyId),
-                   ),
-                 );
-               }),
-               const SizedBox(width: 12),
-               _quickAction('Request Help', Icons.flag_outlined, () async {
-                 // Navigate to help/support — resolve company first
-                 final userData = await context.read<AuthCubit>().authRepository.getUserData(widget.userId);
-                 String? companyId;
-                 String? companyName;
-                 if (userData != null && userData['companyId'] is String && (userData['companyId'] as String).isNotEmpty) {
-                   companyId = userData['companyId'] as String;
-                 }
-                 if (companyId == null) {
-                   final q = await FirebaseFirestore.instance.collection('companies_users').where('userId', isEqualTo: widget.userId).limit(1).get();
-                   if (q.docs.isNotEmpty) companyId = q.docs.first.id;
-                 }
-                 if (companyId != null) {
-                   final doc = await FirebaseFirestore.instance.collection('companies_users').doc(companyId).get();
-                   if (doc.exists) companyName = doc.data()?['companyName'] as String?;
-                 }
-                 if (companyId == null || companyName == null) {
-                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No company linked to your account. Please register.'), backgroundColor: Colors.orange));
-                   Navigator.push(context, MaterialPageRoute(builder: (_) => RegistrationFlowScreen(userId: widget.userId)));
-                   return;
-                 }
-                 Navigator.push(context, MaterialPageRoute(builder: (_) => HelpSupportPage(companyId: companyId!, companyName: companyName!)));
-               }, color: Colors.redAccent),
-             ]),
+                      // Navigate to JobPostingPage with resolved companyId
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => JobPostingPage(companyId: companyId),
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to load company profile: ${response['error']}'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      Navigator.pop(context); // Close loading dialog if still open
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
+                }),
+                const SizedBox(width: 12),
+                _quickAction('View Active Jobs', Icons.view_list_outlined, () {
+                  // Navigate to Work Page to see active jobs
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => WorkPage(companyId: widget.companyId),
+                    ),
+                  );
+                }),
+                const SizedBox(width: 12),
+                _quickAction('Request Help', Icons.flag_outlined, () async {
+                  try {
+                    // Show loading indicator
+                    showDialog(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (context) => const Center(child: CircularProgressIndicator()),
+                    );
+
+                    // Fetch company profile from API
+                    final response = await CompanyApiService.getCompanyProfile();
+
+                    if (!mounted) return;
+                    Navigator.pop(context); // Close loading dialog
+
+                    if (response['success'] == true) {
+                      final data = response['data'] as Map<String, dynamic>;
+                      final companyId = data['id'] as String;
+                      final companyName = data['companyName'] as String;
+
+                      // Navigate to Help & Support with company data from API
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => HelpSupportPage(
+                            companyId: companyId,
+                            companyName: companyName,
+                          ),
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to load company profile: ${response['error']}'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      Navigator.pop(context); // Close loading dialog if still open
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
+                }, color: Colors.redAccent),
+              ]),
 
              const SizedBox(height: 24),
 

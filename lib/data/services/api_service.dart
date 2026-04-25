@@ -250,15 +250,33 @@ class CompanyApiService {
     // Include companyId in the request body
     body['companyId'] = companyId;
 
+    print('📤 API Call: PATCH /update_contact_info');
+    print('   Endpoint: $_baseUrl/update_contact_info');
+    print('   Request Body: ${jsonEncode(body)}');
+
     final res = await http.patch(
       Uri.parse('$_baseUrl/update_contact_info'),
       headers: _headers(token),
       body: jsonEncode(body),
     );
 
+    print('📨 Response Status: ${res.statusCode}');
+    print('📨 Response Body: ${res.body}');
+
     if (res.statusCode != 200 && res.statusCode != 201) {
-      throw Exception(res.body);
+      try {
+        final errorData = jsonDecode(res.body) as Map<String, dynamic>;
+        final errorMsg = errorData['error'] ?? errorData['message'] ?? res.body;
+        print('❌ API Error: $errorMsg');
+        throw Exception('Update contact failed: $errorMsg');
+      } catch (e) {
+        if (e is Exception) rethrow;
+        print('❌ API Error: ${res.body}');
+        throw Exception('Update contact failed: ${res.body}');
+      }
     }
+
+    print('✅ Contact update API call succeeded');
   }
 
   /// Update company details (company name and industry type)

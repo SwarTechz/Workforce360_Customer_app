@@ -358,17 +358,25 @@ class _Step2ContactInfoState extends State<Step2ContactInfo> {
       }
 
       // Prepare API request body according to the spec
+      final storedPhone = widget.formData['phone'] ?? '';
+      // Defensive: Clean phone again to ensure it's just digits and last 10
+      final cleanPhone = storedPhone.replaceAll(RegExp(r'[^0-9]'), '');
+      final phoneToSend = cleanPhone.length > 10
+          ? cleanPhone.substring(cleanPhone.length - 10)
+          : cleanPhone;
+
       final requestBody = {
         "contactPersonName": contactPersonController.text.trim(),
         "contactCountryCode": selectedCountryCode,
-        "contactPersonPhone": widget.formData['phone'] ?? '',
+        "contactPersonPhone": phoneToSend,
         "contactEmail": emailController.text.trim(),
       };
 
       print('📤 Updating contact info for company: $companyId');
       print('   Contact Name: ${requestBody["contactPersonName"]}');
       print('   Contact Country Code: ${requestBody["contactCountryCode"]}');
-      print('   Contact Phone: ${requestBody["contactPersonPhone"]}');
+      print('   Original Phone from formData: $storedPhone');
+      print('   Clean Phone sent to API: ${requestBody["contactPersonPhone"]}');
       print('   Contact Email: ${requestBody["contactEmail"]}');
 
       // Call the API
