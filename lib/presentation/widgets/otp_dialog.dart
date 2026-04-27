@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sms_autofill/sms_autofill.dart';
 
 import '../../logic/bloc/auth/auth_cubit.dart';
 import '../../logic/bloc/auth/auth_state.dart';
@@ -25,7 +26,7 @@ class OTPDialog extends StatefulWidget {
   State<OTPDialog> createState() => _OTPDialogState();
 }
 
-class _OTPDialogState extends State<OTPDialog> {
+class _OTPDialogState extends State<OTPDialog> with CodeAutoFill {
   final TextEditingController otpController = TextEditingController();
   late int countdown;
   Timer? timer;
@@ -38,6 +39,9 @@ class _OTPDialogState extends State<OTPDialog> {
     countdown = widget.initialCountdown;
     _startTimer();
     otpController.addListener(_onOTPChanged);
+    
+    // Start listening for SMS auto-fill
+    listenForCode();
   }
 
   void _onOTPChanged() {
@@ -52,6 +56,30 @@ class _OTPDialogState extends State<OTPDialog> {
     // Close keyboard when 6 digits are entered
     if (otpController.text.length == 6) {
       FocusScope.of(context).unfocus();
+    }
+  }
+
+  @override
+  void codeUpdated() {
+    // Called when SMS is auto-filled
+    final autoFilledCode = code;
+    if (autoFilledCode != null && autoFilledCode.isNotEmpty) {
+      setState(() {
+        isOTPValid = autoFilledCode.length == 6;
+        // Clear error message when auto-fill updates
+        if (errorMessage != null) {
+          errorMessage = null;
+        }
+      });
+
+      // Auto-submit when 6 digits are auto-filled
+      if (autoFilledCode.length == 6) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            widget.onVerify(autoFilledCode);
+          }
+        });
+      }
     }
   }
 
@@ -73,6 +101,7 @@ class _OTPDialogState extends State<OTPDialog> {
     otpController.removeListener(_onOTPChanged);
     otpController.dispose();
     timer?.cancel();
+    cancel(); // Cancel auto-fill listener
     super.dispose();
   }
 
@@ -137,37 +166,38 @@ class _OTPDialogState extends State<OTPDialog> {
                     ],
                   ),
                 ),
-              TextField(
-                controller: otpController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                maxLength: 6,
-                enabled: !isLoading,
-                decoration: InputDecoration(
-                  labelText: "OTP",
-                  counterText: "",
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(
-                      color: errorMessage != null ? Colors.red : theme.colorScheme.outline,
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(
-                      color: errorMessage != null ? Colors.red : theme.colorScheme.outline,
-                      width: errorMessage != null ? 2 : 1,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(
-                      color: errorMessage != null ? Colors.red : theme.colorScheme.primary,
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
+               TextField(
+                 controller: otpController,
+                 keyboardType: TextInputType.number,
+                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                 maxLength: 6,
+                 enabled: !isLoading,
+                 decoration: InputDecoration(
+                   labelText: "OTP",
+                   counterText: "",
+                   hintText: "Enter or receive 6-digit OTP",
+                   border: OutlineInputBorder(
+                     borderRadius: BorderRadius.circular(8),
+                     borderSide: BorderSide(
+                       color: errorMessage != null ? Colors.red : theme.colorScheme.outline,
+                     ),
+                   ),
+                   enabledBorder: OutlineInputBorder(
+                     borderRadius: BorderRadius.circular(8),
+                     borderSide: BorderSide(
+                       color: errorMessage != null ? Colors.red : theme.colorScheme.outline,
+                       width: errorMessage != null ? 2 : 1,
+                     ),
+                   ),
+                   focusedBorder: OutlineInputBorder(
+                     borderRadius: BorderRadius.circular(8),
+                     borderSide: BorderSide(
+                       color: errorMessage != null ? Colors.red : theme.colorScheme.primary,
+                       width: 2,
+                     ),
+                   ),
+                 ),
+               ),
               const SizedBox(height: 8),
               Text(
                 countdown > 0
