@@ -62,6 +62,7 @@ class _ProfilePageState extends State<ProfilePage> {
     'regCertificate': [],
     'gst': [],
     'id_proof': [],
+    'companyPhotos': [],
   };
 
   @override
@@ -124,6 +125,7 @@ class _ProfilePageState extends State<ProfilePage> {
          regCertificateUrls: documentsByType['regCertificate'] ?? [],
          gstCertificateUrls: documentsByType['gst'] ?? [],
          idProofUrls: documentsByType['id_proof'] ?? [],
+         companyPhotosUrls: documentsByType['companyphotos'] ?? [],
          createdAt: apiProfile.createdAt,
        );
        // Debug: Log addresses being set in CompanyRegistration
@@ -178,6 +180,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ('CRC', 'regCertificate'),
         ('GST', 'gst'),
         ('IDP', 'id_proof'),
+        ('CPHOTO', 'companyPhotos'),
       ];
 
       // Fetch each document type
@@ -1599,6 +1602,9 @@ class _ProfilePageState extends State<ProfilePage> {
           break;
         case 'id_proof':
           documentType = 'IDP';
+          break;
+        case 'companyPhotos':
+          documentType = 'CPHOTO';
           break;
         default:
           documentType = storageFolder;
@@ -3833,7 +3839,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final regUrls = _company?.regCertificateUrls ?? [];
     final gstUrls = _company?.gstCertificateUrls ?? [];
     final idUrls = _company?.idProofUrls ?? [];
-
+    final companyPhotoUrls = _company?.companyPhotosUrls ?? [];
     return Column(
       children: [
         _docRow('Registration Certificates', regUrls, 'regCertificate'),
@@ -3841,6 +3847,14 @@ class _ProfilePageState extends State<ProfilePage> {
         _docRow('GST Certificate', gstUrls, 'gst'),
         const SizedBox(height: 8),
         _docRow('ID Proof (PAN/Aadhaar)', idUrls, 'id_proof'),
+        const SizedBox(height: 8),
+
+        // ✅ COMPANY PHOTOS
+        _docRow(
+          'Company Photos',
+          companyPhotoUrls,
+          'companyPhotos',
+        ),
       ],
     );
   }
@@ -3895,6 +3909,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
               ),
             ),
+
             // Show View button only when documents are uploaded
             if (hasDocuments) ...[
               OutlinedButton.icon(

@@ -36,6 +36,7 @@ class _Step3DocumentsState extends State<Step3Documents> {
   List<File> gstFiles = [];
   List<File> idProofFiles = [];
   File? companyLogo;
+  List<File> companyPhotos = [];
 
   // Error Flags
   bool regCertificateError = false;
@@ -118,6 +119,7 @@ class _Step3DocumentsState extends State<Step3Documents> {
     final gstUrls = await _uploadListViaAPI(gstFiles, "gst");
     final idUrls = await _uploadListViaAPI(idProofFiles, "idProof");
     final logoUrl = await _uploadLogoViaAPI();
+    final photoUrls = await _uploadListViaAPI(companyPhotos, "companyPhoto");
 
     final List<Map<String, String>> documents = [];
 
@@ -146,6 +148,13 @@ class _Step3DocumentsState extends State<Step3Documents> {
       documents.add({
         "documentType": "LOGO",
         "documentUrl": logoUrl,
+      });
+    }
+
+    for (final url in photoUrls) {
+      documents.add({
+        "documentType": "CPHOTO",
+        "documentUrl": url,
       });
     }
 
@@ -401,6 +410,28 @@ class _Step3DocumentsState extends State<Step3Documents> {
                       companyLogo = null;
                     });
                   },
+                ),
+
+                const SizedBox(height: 16),
+
+                // Company Photos (Multiple, Optional)
+                FileUploadSection(
+                  title: "Company Photos",
+                  buttonText: "Upload Photos",
+                  buttonIcon: Icons.photo_library,
+                  files: companyPhotos,
+                  allowImages: true,
+                  allowFiles: false,
+                  allowMultiple: true,
+                  onFilesAdded: (files) {
+                    setState(() {
+                      companyPhotos.addAll(files);
+                    });
+                    // Call API to get upload URL
+                    _getUploadUrlAndShowResult("companyPhoto", files);
+                  },
+                  onFileRemoved: (i) =>
+                      setState(() => companyPhotos.removeAt(i)),
                 ),
 
                 const SizedBox(height: 24),

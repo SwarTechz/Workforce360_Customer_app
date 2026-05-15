@@ -23,6 +23,7 @@ class CompanyRegistration {
   final List<String> regCertificateUrls;
   final List<String> gstCertificateUrls;
   final List<String> idProofUrls;
+  final List<String> companyPhotosUrls;
   final String? logoUrl;
   final DateTime? createdAt;
   final List<AddressModel> addresses;
@@ -47,6 +48,7 @@ class CompanyRegistration {
     required this.regCertificateUrls,
     required this.gstCertificateUrls,
     required this.idProofUrls,
+    required this.companyPhotosUrls,
     this.logoUrl,
     this.createdAt,
     this.addresses = const [],
@@ -74,6 +76,7 @@ class CompanyRegistration {
       'regCertificateUrls': regCertificateUrls,
       'gstCertificateUrls': gstCertificateUrls,
       'idProofUrls': idProofUrls,
+      'companyPhotosUrls': companyPhotosUrls,
       'logoUrl': logoUrl,
       'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
       'addresses': addresses.map((addr) => addr.toMap()).toList(),
@@ -103,6 +106,7 @@ class CompanyRegistration {
       regCertificateUrls: List<String>.from(map['regCertificateUrls'] ?? []),
       gstCertificateUrls: List<String>.from(map['gstCertificateUrls'] ?? []),
       idProofUrls: List<String>.from(map['idProofUrls'] ?? []),
+      companyPhotosUrls: List<String>.from(map['companyPhotosUrls'] ?? []),
       logoUrl: map['logoUrl'],
       createdAt: map['createdAt'] != null
           ? (map['createdAt'] as Timestamp).toDate()
@@ -141,6 +145,7 @@ class CompanyRegistration {
     List<String>? regCertificateUrls,
     List<String>? gstCertificateUrls,
     List<String>? idProofUrls,
+    List<String>? companyPhotosUrls,
     String? logoUrl,
     DateTime? createdAt,
     List<AddressModel>? addresses,
@@ -165,6 +170,7 @@ class CompanyRegistration {
       regCertificateUrls: regCertificateUrls ?? this.regCertificateUrls,
       gstCertificateUrls: gstCertificateUrls ?? this.gstCertificateUrls,
       idProofUrls: idProofUrls ?? this.idProofUrls,
+      companyPhotosUrls: companyPhotosUrls ?? this.companyPhotosUrls,
       logoUrl: logoUrl ?? this.logoUrl,
       createdAt: createdAt ?? this.createdAt,
       addresses: addresses ?? this.addresses,

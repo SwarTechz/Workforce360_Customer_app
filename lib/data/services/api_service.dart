@@ -872,6 +872,11 @@ class CompanyApiService {
     }
   }
 
+  /// 🆕 Public method to get content type based on file extension
+  static String getContentTypeDynamic(String fileName) {
+    return _getContentType(fileName);
+  }
+
   /// 📋 Get company profile information for profile page
   static Future<Map<String, dynamic>> getCompanyProfile() async {
     try {
@@ -1445,7 +1450,7 @@ class CompanyApiService {
 
   /// 🆕 Update company document
   /// Endpoint: PATCH /api/v1/company/update_company_document/{document_id}
-  /// Document types: 'CRC', 'GST', 'IDP'
+  /// Document types: 'CRC', 'GST', 'IDP', 'CPHOTO', 'LOGO'
   static Future<Map<String, dynamic>> updateCompanyDocument({
     required String documentId,
     required String documentType,
@@ -1510,9 +1515,106 @@ class CompanyApiService {
     }
   }
 
+  /// 🆕 Update company photo using update_company_document endpoint
+  /// Endpoint: PATCH /api/v1/company/update_company_document/{document_id}
+  /// Used to upload or update company photos (CPHOTO) with existing document ID
+  /// 
+  /// @param documentId - The ID of the company photo document to update
+  /// @param photoUrl - The URL of the photo (from cloud storage)
+  /// @return Response with success status and document details
+  static Future<Map<String, dynamic>> updateCompanyPhoto({
+    required String documentId,
+    required String photoUrl,
+  }) async {
+    return updateCompanyDocument(
+      documentId: documentId,
+      documentType: 'CPHOTO',
+      documentUrl: photoUrl,
+    );
+  }
+
+  /// 🆕 Add company photo and get document ID
+  /// Endpoint: POST /api/v1/company/add_documents_against_company_id_and_type
+  /// Used to add new company photos (CPHOTO) and get back the document ID
+  /// This is useful when you want to upload a new photo and then update it later
+  /// 
+  /// @param photoUrl - The URL of the photo (from cloud storage)
+  /// @return Response with success status, document ID, and message
+  static Future<Map<String, dynamic>> addCompanyPhoto({
+    required String photoUrl,
+  }) async {
+    return addDocumentToCompany(
+      documentType: 'CPHOTO',
+      documentUrl: photoUrl,
+    );
+  }
+
+  /// 🆕 Batch upload company photos using update endpoint
+  /// Uploads multiple company photos and returns the result
+  /// 
+  /// @param photoUrls - List of photo URLs to upload
+  /// @return Response with success status and message
+  static Future<Map<String, dynamic>> uploadCompanyPhotos({
+    required List<String> photoUrls,
+  }) async {
+    try {
+      if (photoUrls.isEmpty) {
+        return {
+          'success': false,
+          'error': 'No photos provided',
+        };
+      }
+
+      print('📸 Uploading ${photoUrls.length} company photos');
+      
+      final List<Map<String, dynamic>> successfulUploads = [];
+      final List<String> failedUrls = [];
+
+      for (int i = 0; i < photoUrls.length; i++) {
+        final url = photoUrls[i];
+        print('📸 Uploading photo ${i + 1}/${photoUrls.length}: $url');
+        
+        final response = await addCompanyPhoto(photoUrl: url);
+        
+        if (response['success'] == true) {
+          successfulUploads.add({
+            'url': url,
+            'documentId': response['data']?['_id'] ?? response['data']?['id'],
+            'data': response['data'],
+          });
+          print('✅ Photo ${i + 1} uploaded successfully');
+        } else {
+          failedUrls.add(url);
+          print('❌ Photo ${i + 1} upload failed: ${response['error']}');
+        }
+      }
+
+      final allSuccess = failedUrls.isEmpty;
+      print('${allSuccess ? '✅' : '⚠️'} Photo upload completed: ${successfulUploads.length} successful, ${failedUrls.length} failed');
+
+      return {
+        'success': allSuccess,
+        'message': allSuccess 
+          ? 'All photos uploaded successfully' 
+          : '${successfulUploads.length} photos uploaded, ${failedUrls.length} failed',
+        'successfulUploads': successfulUploads,
+        'failedUrls': failedUrls,
+        'totalProcessed': photoUrls.length,
+        'successCount': successfulUploads.length,
+        'failureCount': failedUrls.length,
+      };
+    } catch (e) {
+      print('❌ uploadCompanyPhotos() error: $e');
+      return {
+        'success': false,
+        'error': e.toString(),
+      };
+    }
+  }
+
   /// 🆕 Add document against company ID and type
   /// Endpoint: POST /api/v1/company/add_documents_against_company_id_and_type
-  /// Document types: 'CRC', 'GST', 'IDP'
+  /// Document types: 'CRC', 'GST', 'IDP', 'CPHOTO'
   static Future<Map<String, dynamic>> addDocumentToCompany({
     required String documentType,
     required String documentUrl,
@@ -2142,4 +2244,7 @@ class CompanyApiService {
     }
   }
 
+
+
 }
+
